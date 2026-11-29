@@ -1,0 +1,764 @@
+import { Voice, canListen } from './speech.js';
+import {
+  cleanText, parseChoice, parseDigits, parseMonth, parseNumber, parseYesNo, saysNone, saysUnknown, verhoeffValid,
+} from './parse.js';
+import { icon } from './icons.js';
+import { renderForm } from './render.js';
+import { toLatinBlock } from './script.js';
+import * as store from './store.js';
+
+const FORM_ID = 'form6';
+const LANGS = [
+  { code: 'kn', name: 'ಕನ್ನಡ', sub: 'Kannada' },
+  { code: 'hi', name: 'हिन्दी', sub: 'Hindi' },
+  { code: 'en', name: 'English', sub: 'English' },
+];
+
+// Short on-screen words. The voter does not need to read them: every step is
+// also spoken, and every button has a picture.
+const UI = {
+  kn: { yes: 'ಹೌದು', no: 'ಇಲ್ಲ', repeat: 'ಮತ್ತೆ ಕೇಳಿ', type: 'ಟೈಪ್', skip: 'ಬಿಡಿ', stop: 'ನಿಲ್ಲಿಸಿ', ok: 'ಸರಿ', speak: 'ಮಾತನಾಡಿ', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ…', done: 'ಅರ್ಜಿ ಸಿದ್ಧವಾಗಿದೆ', show: 'ಇದನ್ನು ಸಹಾಯಕರಿಗೆ ತೋರಿಸಿ' },
+  hi: { yes: 'हाँ', no: 'नहीं', repeat: 'फिर सुनें', type: 'टाइप', skip: 'छोड़ें', stop: 'रोकें', ok: 'ठीक', speak: 'बोलिए', listening: 'सुन रही हूँ…', done: 'फ़ॉर्म तैयार है', show: 'इसे सहायक को दिखाइए' },
+  en: { yes: 'Yes', no: 'No', repeat: 'Repeat', type: 'Type', skip: 'Skip', stop: 'Stop', ok: 'OK', speak: 'Speak', listening: 'Listening…', done: 'Form is ready', show: 'Show this to the helper' },
+};
+
+// Notes for the helper about answers that need a second look.
+const FLAG_TEXT = {
+  skipped: 'Skipped — please fill in',
+  unknown: 'Voter did not know — fill from documents',
+  not_understood: 'Not understood after 3 tries',
+  rejected: 'Voter rejected every reading — please check',
+  not_read_back: 'Could not be read aloud on this device — confirm with voter',
+  low_confidence: 'Low recognition confidence — check spelling',
+  missing: 'Required — please fill in',
+  invalid_date: 'Date of birth is not a real date',
+  age_under_17: 'Under 17 — not yet eligible',
+  age_17: 'Age 17 — advance application (turns 18 soon)',
+  age_check: 'Age over 110 — please check',
+  pin_other_state: 'PIN code is outside Karnataka — please check',
+  since_check: 'Year is before birth or in the future — please check',
+  overflow: 'Too long for the boxes — shorten it',
+};
+
+const $ = (sel, root = document) => root.querySelector(sel);
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+    else if (v !== false && v !== undefined && v !== null) node.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) node.append(c);
+  return node;
+}
+
+const voice = new Voice();
+const S = { schema: null, prompts: null, flowRunning: false, flowId: 0 };
+const view = () => $('#view');
+
+// ---------------------------------------------------------------- voice flow
+
+// A step waits for the voice (a clip, a reading, listening) or for a tap,
+// whichever comes first. Any tap stops what the app is saying or hearing.
+const ABORT = Symbol('abort');
+let uiWaiter = null;
+let queuedUi = null;
+const never = new Promise(() => {});
+
+function emit(ev) {
+  if (uiWaiter) {
+    const w = uiWaiter;
+    uiWaiter = null;
+    w(ev);
+  } else {
+    queuedUi = ev;
+  }
+  voice.stop();
+}
+
+async function step(promise) {
+  if (queuedUi) {
+    const ev = queuedUi;
+    queuedUi = null;
+    voice.stop(); // cancel whatever `promise` just started
+    if (ev.type === 'abort') throw ABORT;
+    return ev;
+  }
+  const ui = new Promise((resolve) => { uiWaiter = resolve; });
+  const res = await Promise.race([promise.then((v) => ({ type: 'voice', v })), ui]);
+  uiWaiter = null;
+  if (res.type === 'abort') throw ABORT;
+  return res;
+}
+
+const say = (id) => voice.playClip(id, S.prompts[voice.lang][id]);
+const lang = () => voice.lang;
+const t = (key) => UI[lang()][key];
+
+function fieldsFor(app) {
+  return S.schema.fields.filter((f) => !f.when || app.answers[f.when.field] === f.when.equals);
+}
+
+function displayValue(field, value) {
+  if (value === null || value === undefined) return '—';
+  if (value === '') return S.prompts[lang()].nothing;
+  if (field.type === 'choice') {
+    const opt = field.options.find((o) => o.value === value);
+    return opt ? opt.label[lang()] : value;
+  }
+  if (field.type === 'yesno') return value === 'yes' ? t('yes') : t('no');
+  if (field.type === 'month') return S.prompts[lang()][`month_${value}`];
+  if (field.type === 'digits') return String(value).replace(/(\d{4})(?=\d)/g, '$1 ');
+  return String(value);
+}
+
+function validDigits(field, d) {
+  if (d.length !== field.length) return false;
+  if (field.validate === 'mobile') return /^[6-9]\d{9}$/.test(d);
+  if (field.validate === 'aadhaar') return /^[2-9]\d{11}$/.test(d) && verhoeffValid(d);
+  if (field.validate === 'pin') return /^[1-9]\d{5}$/.test(d);
+  return true;
+}
+
+// Turn the recogniser's alternatives into candidate values, best first.
+function interpret(field, alternatives) {
+  const result = { candidates: [], unknown: false, invalid: false };
+  const year = new Date().getFullYear();
+  alternatives.forEach((alt, i) => {
+    const text = alt.transcript;
+    if (i === 0 && field.allowUnknown && saysUnknown(text)) result.unknown = true;
+    let value = null;
+    if (field.optional && saysNone(text)) value = '';
+    else if (field.type === 'text') value = cleanText(text) || null;
+    else if (field.type === 'yesno') value = parseYesNo(text);
+    else if (field.type === 'choice') value = parseChoice(text, field.options);
+    else if (field.type === 'month') value = parseMonth(text);
+    else if (field.type === 'day') {
+      const n = parseNumber(text);
+      value = n >= 1 && n <= 31 ? n : null;
+    } else if (field.type === 'year') {
+      const n = parseNumber(text, { year: true });
+      value = n >= 1900 && n <= year ? n : null;
+    } else if (field.type === 'digits') {
+      const d = parseDigits(text);
+      if (d && !validDigits(field, d)) result.invalid = true;
+      value = validDigits(field, d) ? d : null;
+    }
+    if (value !== null && !result.candidates.some((c) => c.value === value)) {
+      result.candidates.push({ value, heard: text, confidence: alt.confidence });
+    }
+  });
+  return result;
+}
+
+function readBack(field, value) {
+  if (value === '') return voice.playClip('nothing');
+  if (field.type === 'digits' || field.type === 'day' || field.type === 'year') {
+    return voice.playClips([...String(value)].map((d) => `digit_${d}`));
+  }
+  if (field.type === 'month') return voice.playClip(`month_${value}`);
+  if (field.type === 'choice') return voice.playClip(`opt_${field.id}_${value}`);
+  if (field.type === 'yesno') return voice.playClip(value);
+  return voice.speakText(value);
+}
+
+// A tap or typed answer, used directly without a spoken read-back.
+function uiAnswer(ev, field) {
+  if (ev.type === 'pick') return { value: ev.value, source: 'tap', flags: [] };
+  if (ev.type === 'skip') return { value: null, source: 'skip', flags: ['skipped'] };
+  if (ev.type === 'typed') {
+    const parsed = interpret(field, [{ transcript: ev.text, confidence: 1 }]);
+    if (parsed.candidates.length) return { value: parsed.candidates[0].value, source: 'typed', flags: [] };
+    shake($('.typer input'));
+  }
+  return null;
+}
+
+async function confirm(field, cand, isAlternative) {
+  showConfirm(field, cand.value);
+  const flags = [];
+  const fromUi = (r) => {
+    if (r.type === 'yes' || r.type === 'no') return { answer: r.type, flags };
+    if (r.type === 'repeat' || r.type === 'listen') return { answer: 'repeat' };
+    const outcome = uiAnswer(r, field);
+    return outcome ? { answer: 'direct', outcome } : { answer: 'repeat' };
+  };
+
+  setMic('speaking');
+  let r = await step(say(isAlternative ? 'did_you_say' : 'you_said'));
+  if (r.type !== 'voice') return fromUi(r);
+  r = await step(readBack(field, cand.value));
+  if (r.type !== 'voice') return fromUi(r);
+  if (r.v.spoken === false) flags.push('not_read_back');
+  r = await step(say('is_correct'));
+  if (r.type !== 'voice') return fromUi(r);
+
+  for (let tries = 0; tries < 2; tries++) {
+    setMic('listening');
+    await voice.beep();
+    r = await step(voice.listen({ onInterim: showHeard }));
+    setMic('idle');
+    if (r.type !== 'voice') return fromUi(r);
+    const yn = (r.v.alternatives || []).map((a) => parseYesNo(a.transcript)).find(Boolean);
+    if (yn) return { answer: yn, flags };
+    if (r.v.error === 'not-allowed' || r.v.error === 'unsupported') break;
+    if (tries === 0) {
+      setMic('speaking');
+      r = await step(say('use_buttons'));
+      if (r.type !== 'voice') return fromUi(r);
+    }
+  }
+  setMic('idle');
+  return fromUi(await step(never));
+}
+
+async function askField(field) {
+  renderQuestion(field);
+  for (let attempt = 1; ; attempt++) {
+    clearHeard();
+    setMic('speaking');
+    let r = await step(say(`q_${field.id}`));
+    if (r.type !== 'voice' && r.type !== 'listen') {
+      if (r.type === 'repeat') continue;
+      const o = uiAnswer(r, field);
+      if (o) return o;
+      continue;
+    }
+
+    if (!canListen || micBlocked) {
+      setMic('idle');
+      r = await step(never);
+    } else {
+      setMic('listening');
+      await voice.beep();
+      r = await step(voice.listen({ onInterim: showHeard }));
+      setMic('idle');
+    }
+    if (r.type !== 'voice') {
+      const o = uiAnswer(r, field);
+      if (o) return o;
+      continue;
+    }
+    const heard = r.v;
+    if (heard.cancelled) continue;
+    if (heard.error === 'not-allowed' || heard.error === 'service-not-allowed') {
+      micBlocked = true;
+      showNotice('Microphone is blocked. Allow it in the address bar, or type / tap the answers.');
+      showTyper(true);
+      attempt--;
+      continue;
+    }
+    if (heard.error) {
+      if (attempt >= 3) {
+        await step(say('skipped'));
+        return { value: null, source: 'skip', flags: ['not_understood'] };
+      }
+      r = await step(say('sorry'));
+      continue;
+    }
+
+    showHeard(heard.alternatives[0].transcript);
+    const parsed = interpret(field, heard.alternatives);
+    if (parsed.unknown) {
+      await step(say('skipped'));
+      return { value: null, source: 'voice', flags: ['unknown'], heard: heard.alternatives[0].transcript };
+    }
+    if (!parsed.candidates.length) {
+      if (attempt >= 3) {
+        await step(say('skipped'));
+        return { value: null, source: 'skip', flags: ['not_understood'], heard: heard.alternatives[0].transcript };
+      }
+      await step(say(parsed.invalid ? 'not_valid' : 'sorry'));
+      if (field.type === 'digits') await step(say('digits_hint'));
+      continue;
+    }
+    if (field.type === 'yesno') {
+      const c = parsed.candidates[0];
+      return { value: c.value, source: 'voice', flags: [], heard: c.heard, confidence: c.confidence };
+    }
+
+    let again = false;
+    for (const [i, cand] of parsed.candidates.entries()) {
+      const c = await confirm(field, cand, i > 0);
+      if (c.answer === 'yes') {
+        const flags = [...c.flags];
+        if (cand.confidence > 0 && cand.confidence < 0.6) flags.push('low_confidence');
+        return { value: cand.value, source: 'voice', flags, heard: cand.heard, confidence: cand.confidence };
+      }
+      if (c.answer === 'direct') return c.outcome;
+      if (c.answer === 'repeat') { again = true; break; }
+    }
+    if (again) continue;
+    if (attempt >= 3) {
+      await step(say('skipped'));
+      return { value: null, source: 'skip', flags: ['rejected'] };
+    }
+    await step(say('say_again'));
+  }
+}
+
+let micBlocked = false;
+
+async function runFlow(langCode) {
+  voice.setLang(langCode);
+  const app = store.newApplication(FORM_ID, langCode);
+  const flowId = ++S.flowId;
+  S.flowRunning = true;
+  queuedUi = null;
+  renderFillView();
+  try {
+    setMic('speaking');
+    await step(say('welcome'));
+    for (let i = 0; i < fieldsFor(app).length; i++) {
+      const field = fieldsFor(app)[i];
+      setProgress(i, fieldsFor(app).length);
+      const outcome = await askField(field);
+      app.answers[field.id] = outcome.value;
+      app.meta[field.id] = { source: outcome.source, flags: outcome.flags || [], heard: outcome.heard, confidence: outcome.confidence };
+      if (outcome.source === 'skip' && outcome.flags.includes('skipped')) await step(say('skipped'));
+      if (field.consent && outcome.value !== 'yes') {
+        await step(say('no_consent'));
+        S.flowRunning = false;
+        location.hash = '#/';
+        return;
+      }
+      // remove answers of questions that no longer apply
+      for (const f of S.schema.fields) {
+        if (f.when && app.answers[f.when.field] !== f.when.equals) {
+          delete app.answers[f.id];
+          delete app.meta[f.id];
+        }
+      }
+    }
+    app.status = 'done';
+    store.saveApplication(app);
+    S.flowRunning = false;
+    location.hash = `#/done/${app.id}`;
+  } catch (err) {
+    if (err !== ABORT) throw err;
+    if (flowId === S.flowId) S.flowRunning = false;
+  }
+}
+
+// ---------------------------------------------------------------- checks
+
+function warnings(app) {
+  const a = app.answers;
+  const w = {};
+  const add = (field, code) => (w[field] ||= []).push(code);
+  for (const f of fieldsFor(app)) {
+    if (!f.optional && !f.allowUnknown && (a[f.id] === null || a[f.id] === undefined || a[f.id] === '')) add(f.id, 'missing');
+  }
+  if (a.dob_day && a.dob_month && a.dob_year) {
+    const d = new Date(a.dob_year, a.dob_month - 1, a.dob_day);
+    if (d.getDate() !== Number(a.dob_day)) add('dob_day', 'invalid_date');
+    else {
+      const now = new Date();
+      let age = now.getFullYear() - d.getFullYear();
+      if (now < new Date(now.getFullYear(), d.getMonth(), d.getDate())) age--;
+      if (age < 17) add('dob_year', 'age_under_17');
+      else if (age < 18) add('dob_year', 'age_17');
+      else if (age > 110) add('dob_year', 'age_check');
+    }
+  }
+  if (a.pin && S.schema.state.script === 'kn' && !/^5[6-9]/.test(a.pin)) add('pin', 'pin_other_state');
+  if (a.resident_since && a.dob_year && Number(a.resident_since) < Number(a.dob_year)) add('resident_since', 'since_check');
+  return w;
+}
+
+function flagsOf(app) {
+  const all = {};
+  for (const [id, m] of Object.entries(app.meta)) if (m.flags?.length) all[id] = [...m.flags];
+  for (const [id, codes] of Object.entries(warnings(app))) all[id] = [...(all[id] || []), ...codes];
+  return all;
+}
+
+// ---------------------------------------------------------------- views
+
+function header() {
+  return el('header', { class: 'top' },
+    el('a', { href: '#/', class: 'brand', 'aria-label': 'Dhwani: A Voice for All, home' }, el('span', { class: 'logo' }, icon('mic', 20)), el('span', {}, 'Dhwani'), el('span', { class: 'brand-sub' }, 'A Voice for All')),
+    el('nav', {}, el('a', { href: '#/helper', class: 'nav-link' }, icon('users', 18), 'Helper desk')));
+}
+
+function renderHome() {
+  const notices = [];
+  if (!canListen) notices.push('This browser has no speech recognition. Use Chrome or Edge for voice; you can still tap and type answers.');
+  if (!window.isSecureContext) notices.push('The microphone only works on https:// or http://localhost.');
+  view().replaceChildren(
+    el('section', { class: 'home' },
+      el('p', { class: 'kicker' }, 'Form 6 — new voter registration, Karnataka'),
+      el('h1', {}, 'Fill in the voter form by speaking'),
+      el('p', { class: 'lead' }, 'The app reads each question aloud, listens to the answer and reads it back. When every answer is confirmed, a helper prints the official form for the voter to sign.'),
+      ...notices.map((n) => el('p', { class: 'notice', role: 'status' }, icon('alert', 18), el('span', {}, n))),
+      el('h2', { class: 'pick', id: 'pick' }, 'ಭಾಷೆ ಆರಿಸಿ · भाषा चुनें · Choose language'),
+      el('div', { class: 'langs', role: 'group', 'aria-labelledby': 'pick' },
+        LANGS.map((l) => el('button', {
+          class: 'lang',
+          type: 'button',
+          lang: l.code,
+          onclick: () => { voice.unlock(); location.hash = `#/fill/${l.code}`; },
+        }, el('span', { class: 'lang-name' }, l.name), l.sub !== l.name ? el('span', { class: 'lang-sub' }, l.sub) : null, el('span', { class: 'lang-go' }, icon('chevron', 22))))),
+      el('h2', {}, 'What happens next'),
+      el('ol', { class: 'how' },
+        el('li', {}, 'You hear a question, then a short beep.'),
+        el('li', {}, 'Say your answer out loud.'),
+        el('li', {}, 'The app repeats what it heard. Say yes if it is right, no if it is wrong.'),
+        el('li', {}, 'Give the phone to the helper. They check the marked answers and print the form.')),
+      el('p', { class: 'privacy' }, icon('lock', 16), el('span', {}, 'Answers stay in this browser tab. Nothing is sent to a server, and closing the tab erases them.'))));
+}
+
+function renderFillView() {
+  const tool = (name, label, onclick) => el('button', { class: 'tool', type: 'button', onclick }, icon(name), el('span', {}, label));
+  view().replaceChildren(
+    el('section', { class: 'fill' },
+      el('div', { class: 'fill-top' },
+        el('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Progress', 'aria-valuemin': '0', 'aria-valuemax': '100' },
+          el('div', { class: 'bar' }, el('i', {})), el('span', { class: 'count' })),
+        el('button', { class: 'exit', type: 'button', 'aria-label': t('stop'), title: t('stop'), onclick: () => { location.hash = '#/'; } }, icon('x', 22))),
+      el('p', { class: 'notice hidden', id: 'notice', role: 'alert' }),
+      el('div', { class: 'q-card' },
+        el('p', { class: 'q-label' }),
+        el('p', { class: 'q-text', 'aria-live': 'polite' })),
+      el('div', { class: 'mic-wrap' },
+        el('button', { class: 'mic', type: 'button', 'data-state': 'idle', 'aria-label': t('speak'), onclick: () => emit({ type: 'listen' }) },
+          el('span', { class: 'mic-icon' }, icon('mic', 56))),
+        el('p', { class: 'mic-label', 'aria-live': 'polite' })),
+      el('p', { class: 'heard', 'aria-live': 'polite' }),
+      el('div', { class: 'answer hidden', 'aria-live': 'polite' }),
+      el('div', { class: 'choices' }),
+      el('div', { class: 'confirm hidden' },
+        el('button', { class: 'yes', type: 'button', onclick: () => emit({ type: 'yes' }) }, icon('check', 40), el('span', {}, t('yes'))),
+        el('button', { class: 'no', type: 'button', onclick: () => emit({ type: 'no' }) }, icon('x', 40), el('span', {}, t('no')))),
+      el('form', {
+        class: 'typer hidden',
+        onsubmit: (e) => {
+          e.preventDefault();
+          const input = $('.typer input');
+          if (input.value.trim()) emit({ type: 'typed', text: input.value.trim() });
+        },
+      }, el('input', { type: 'text', autocomplete: 'off', 'aria-label': 'Type the answer' }), el('button', { type: 'submit' }, t('ok'))),
+      el('div', { class: 'tools' },
+        tool('repeat', t('repeat'), () => emit({ type: 'repeat' })),
+        tool('keyboard', t('type'), () => showTyper()),
+        tool('skip', t('skip'), () => emit({ type: 'skip' })))));
+  if (!canListen) showTyper(true);
+}
+
+function renderQuestion(field) {
+  $('.q-label').textContent = field.label[lang()];
+  $('.q-text').textContent = field.q[lang()];
+  $('.answer').classList.add('hidden');
+  $('.confirm').classList.add('hidden');
+  $('.typer input').value = '';
+  const choices = $('.choices');
+  choices.replaceChildren();
+  const opts = field.type === 'yesno'
+    ? [{ value: 'yes', svg: 'check', label: { [lang()]: t('yes') } }, { value: 'no', svg: 'x', label: { [lang()]: t('no') } }]
+    : field.options || [];
+  for (const o of opts) {
+    choices.append(el('button', {
+      class: `choice ${field.type === 'yesno' ? o.value : ''}`,
+      type: 'button',
+      onclick: () => emit({ type: 'pick', value: o.value }),
+    }, el('span', { class: 'choice-icon', 'aria-hidden': 'true' }, o.svg ? icon(o.svg, 36) : o.icon), el('span', {}, o.label[lang()])));
+  }
+}
+
+function showConfirm(field, value) {
+  const box = $('.answer');
+  box.textContent = displayValue(field, value);
+  box.classList.remove('hidden');
+  $('.confirm').classList.remove('hidden');
+}
+
+function setMic(state) {
+  const mic = $('.mic');
+  if (!mic) return;
+  mic.dataset.state = state;
+  $('.mic-icon').replaceChildren(icon(state === 'speaking' ? 'speaker' : 'mic', 56));
+  $('.mic-label').textContent = state === 'listening' ? t('listening') : state === 'idle' ? t('speak') : '';
+}
+
+function showHeard(text) {
+  const h = $('.heard');
+  if (h) h.textContent = text;
+}
+function clearHeard() {
+  showHeard('');
+}
+function setProgress(i, n) {
+  $('.progress i').style.width = `${(i / n) * 100}%`;
+  $('.progress .count').textContent = `${i + 1} / ${n}`;
+  $('.progress').setAttribute('aria-valuenow', String(Math.round((i / n) * 100)));
+}
+function showTyper(force) {
+  const f = $('.typer');
+  if (!f) return;
+  if (force === true) f.classList.remove('hidden');
+  else f.classList.toggle('hidden');
+  if (!f.classList.contains('hidden')) $('input', f).focus();
+}
+function showNotice(text) {
+  const n = $('#notice');
+  n.replaceChildren(icon('alert', 18), el('span', {}, text));
+  n.classList.remove('hidden');
+}
+function shake(node) {
+  node?.classList.remove('shake');
+  void node?.offsetWidth;
+  node?.classList.add('shake');
+}
+
+function renderDone(id) {
+  const app = store.getApplication(id);
+  if (!app) { location.hash = '#/helper'; return; }
+  voice.setLang(app.lang);
+  const flagged = Object.keys(flagsOf(app)).length;
+  view().replaceChildren(
+    el('section', { class: 'done' },
+      el('div', { class: 'big-tick' }, icon('check', 64)),
+      el('h1', {}, t('done')),
+      el('p', { class: 'lead' }, t('show')),
+      flagged
+        ? el('p', { class: 'status warn' }, icon('alert', 18), el('span', {}, `${flagged} ${flagged === 1 ? 'answer needs' : 'answers need'} a check by the helper`))
+        : el('p', { class: 'status ok' }, icon('check', 18), el('span', {}, 'All answers were confirmed by the voter')),
+      el('div', { class: 'row' },
+        el('a', { class: 'btn primary lg', href: `#/review/${app.id}` }, icon('file', 20), 'Open the filled form'),
+        el('a', { class: 'btn lg', href: '#/' }, icon('plus', 20), 'Next person'))));
+  say('done');
+}
+
+function renderHelperDesk() {
+  const apps = store.listApplications();
+  view().replaceChildren(
+    el('section', { class: 'desk' },
+      el('h1', {}, 'Helper desk'),
+      el('p', { class: 'lead' }, 'Forms filled on this device in this session. Check the highlighted answers, then print.'),
+      apps.length
+        ? el('ul', { class: 'apps' }, apps.map((app) => {
+          const flags = Object.keys(flagsOf(app)).length;
+          const name = [app.answers.name, app.answers.surname].filter(Boolean).join(' ') || '(no name)';
+          return el('li', {},
+            el('div', { class: 'app-info' },
+              el('strong', {}, name),
+              el('span', { class: 'muted' }, `${LANGS.find((l) => l.code === app.lang).sub} · ${new Date(app.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)),
+            el('span', { class: flags ? 'badge warn' : 'badge ok' }, flags ? `${flags} to check` : 'All confirmed'),
+            el('div', { class: 'app-actions' },
+              el('a', { class: 'btn primary', href: `#/review/${app.id}` }, 'Review & print'),
+              confirmButton('Delete', 'Confirm delete', () => { store.deleteApplication(app.id); renderHelperDesk(); })));
+        }))
+        : el('div', { class: 'empty' },
+          el('p', {}, 'No forms yet.'),
+          el('a', { class: 'btn primary', href: '#/' }, 'Start a new form')),
+      apps.length ? el('div', { class: 'desk-foot' }, confirmButton('Erase all forms on this device', 'Tap again to erase all', () => { store.clearApplications(); renderHelperDesk(); }, 'trash')) : null,
+      el('p', { class: 'privacy' }, icon('lock', 16), el('span', {}, 'Stored only in this browser tab. Closing the tab erases everything.'))));
+}
+
+// The printed form comes in the voter's language when that edition exists,
+// otherwise English. The helper can switch it before printing.
+function defaultEdition(voterLang) {
+  return S.schema.editions[voterLang] ? voterLang : 'en';
+}
+
+// Lettering used for the answers written into the form's fields.
+const SCRIPTS = [
+  { code: 'kn', name: 'ಕನ್ನಡ', sub: 'Kannada' },
+  { code: 'deva', name: 'हिन्दी', sub: 'Devanagari' },
+  { code: 'latin', name: 'English', sub: 'English letters' },
+];
+
+// A row of radio buttons; `options` are { code, name, note?, title }.
+function segmented(label, options, current, onPick) {
+  const group = el('div', { class: 'seg', role: 'radiogroup', 'aria-label': label });
+  const draw = (value) => group.replaceChildren(
+    el('span', { class: 'seg-label' }, label),
+    ...options.map((o) => el('button', {
+      type: 'button',
+      role: 'radio',
+      'aria-checked': o.code === value ? 'true' : 'false',
+      title: o.title,
+      onclick: () => { draw(o.code); onPick(o.code); },
+    }, el('span', { lang: o.lang }, o.name), o.note ? el('small', {}, ` (${o.note})`) : null)));
+  draw(current);
+  group.set = draw;
+  return group;
+}
+
+function printOptions(app, onChange) {
+  const oldNote = el('p', { class: 'notice hidden', role: 'status' });
+  const scriptNote = el('p', { class: 'opt-note muted' });
+  const explain = () => {
+    const ed = S.schema.editions[app.formLang];
+    oldNote.classList.toggle('hidden', !ed.old);
+    oldNote.replaceChildren(icon('alert', 18), el('span', {},
+      'This is the older 2018 Kannada Form 6. Its questions differ from the current form (no Aadhaar section), so check that the BLO / ERO accepts it before the voter signs.'));
+    scriptNote.textContent = app.writeScript === 'kn'
+      ? ''
+      : 'Sections (1)(a) and (2)(a) ask for the name in the state’s official language. In Karnataka that is Kannada.';
+  };
+  const scriptSwitch = segmented('Answers written in',
+    SCRIPTS.map((x) => ({ ...x, lang: x.code === 'deva' ? 'hi' : x.code === 'latin' ? 'en' : 'kn', title: `Write the answers in ${x.sub}` })),
+    app.writeScript,
+    (code) => { app.writeScript = code; explain(); onChange(); });
+  const formSwitch = segmented('Form language',
+    LANGS.filter((l) => S.schema.editions[l.code]).map((l) => {
+      const ed = S.schema.editions[l.code];
+      return { code: l.code, name: l.name, lang: l.code, note: ed.note, title: `Print the ${l.sub} Form 6${ed.old ? ' (2018 version)' : ''}` };
+    }),
+    app.formLang,
+    (code) => {
+      app.formLang = code;
+      app.writeScript = S.schema.editions[code].script;
+      scriptSwitch.set(app.writeScript);
+      explain();
+      onChange();
+    });
+  explain();
+  return el('div', { class: 'print-opts' }, el('div', { class: 'row' }, formSwitch, scriptSwitch), scriptNote, oldNote);
+}
+
+// A destructive action asks for a second tap instead of a blocking dialog.
+function confirmButton(label, confirmLabel, action, iconName) {
+  let timer = null;
+  const text = el('span', {}, label);
+  const btn = el('button', {
+    class: 'btn ghost danger',
+    type: 'button',
+    onclick: () => {
+      if (btn.dataset.armed) { clearTimeout(timer); action(); return; }
+      btn.dataset.armed = '1';
+      text.textContent = confirmLabel;
+      timer = setTimeout(() => { delete btn.dataset.armed; text.textContent = label; }, 3000);
+    },
+  }, iconName ? icon(iconName, 18) : null, text);
+  return btn;
+}
+
+function renderReview(id) {
+  const app = store.getApplication(id);
+  if (!app) { location.hash = '#/helper'; return; }
+  voice.setLang(app.lang);
+  const pages = el('div', { class: 'form-pages' });
+  const list = el('div', { class: 'fields' });
+  if (!S.schema.editions[app.formLang]) app.formLang = defaultEdition(app.lang);
+  if (!SCRIPTS.some((x) => x.code === app.writeScript)) app.writeScript = S.schema.editions[app.formLang].script;
+
+  const redraw = () => {
+    const flags = flagsOf(app);
+    const flagged = new Set(Object.keys(flags));
+    if (['dob_day', 'dob_month', 'dob_year'].some((f) => flagged.has(f))) flagged.add('@dob');
+    const overflow = renderForm(pages, S.schema, app, { flagged, edition: app.formLang, script: app.writeScript });
+    for (const f of overflow) (flags[f] ||= []).push('overflow');
+    for (const row of list.querySelectorAll('[data-flags]')) {
+      const codes = flags[row.dataset.flags] || [];
+      row.classList.toggle('flagged', codes.length > 0);
+      $('.flag-text', row).textContent = codes.map((c) => FLAG_TEXT[c] || c).join(' · ');
+    }
+    store.saveApplication(app);
+  };
+
+  const edited = (fieldId) => {
+    app.meta[fieldId] = { ...(app.meta[fieldId] || {}), source: 'helper', flags: [] };
+    redraw();
+  };
+
+  const input = (field) => {
+    const value = app.answers[field.id];
+    if (field.type === 'choice' || field.type === 'yesno') {
+      const opts = field.type === 'yesno'
+        ? [['yes', 'Yes'], ['no', 'No']]
+        : field.options.map((o) => [o.value, `${o.label.en} · ${o.label[app.lang]}`]);
+      return el('select', {
+        onchange: (e) => { app.answers[field.id] = e.target.value || null; edited(field.id); },
+      }, el('option', { value: '' }, '—'), opts.map(([v, label]) => el('option', { value: v, selected: value === v }, label)));
+    }
+    return el('input', {
+      type: 'text',
+      value: value ?? '',
+      inputmode: ['digits', 'day', 'month', 'year'].includes(field.type) ? 'numeric' : 'text',
+      oninput: (e) => {
+        const v = e.target.value.trim();
+        app.answers[field.id] = ['day', 'month', 'year'].includes(field.type) ? (Number(v) || null) : v;
+        edited(field.id);
+      },
+    });
+  };
+
+  const SOURCE = { voice: 'Confirmed by voice', tap: 'Tapped', typed: 'Typed', helper: 'Edited by helper', skip: 'Skipped' };
+  for (const field of fieldsFor(app)) {
+    if (field.consent) continue;
+    const meta = app.meta[field.id] || {};
+    list.append(el('div', { class: 'field', 'data-flags': field.id },
+      el('label', {}, el('span', {}, field.label.en), el('span', { class: 'muted', lang: app.lang }, field.label[app.lang])),
+      input(field),
+      meta.source ? el('small', { class: 'muted' }, SOURCE[meta.source] || meta.source, meta.heard ? ` · heard “${meta.heard}”` : '') : null,
+      el('small', { class: 'flag-text' })));
+    if (['name', 'surname', 'relative_name'].includes(field.id)) {
+      const key = `${field.id}@latin`;
+      list.append(el('div', { class: 'field sub' },
+        el('label', {}, el('span', {}, 'In English block letters'), el('span', { class: 'muted' }, 'Auto-filled, edit if needed')),
+        el('input', {
+          type: 'text',
+          value: app.overrides[key] ?? '',
+          placeholder: toLatinBlock(String(app.answers[field.id] || '')),
+          oninput: (e) => {
+            const v = e.target.value.toUpperCase();
+            if (v) app.overrides[key] = v; else delete app.overrides[key];
+            redraw();
+          },
+        })));
+    }
+  }
+  for (const hf of S.schema.helperFields) {
+    list.append(el('div', { class: 'field helper-only' },
+      el('label', {}, el('span', {}, hf.label.en), el('span', { class: 'muted' }, 'Helper fills')),
+      el('input', { type: 'text', value: app.answers[hf.id] ?? '', oninput: (e) => { app.answers[hf.id] = e.target.value; redraw(); } })));
+  }
+
+  view().replaceChildren(
+    el('section', { class: 'review' },
+      el('div', { class: 'review-head' },
+        el('div', {},
+          el('a', { class: 'back', href: '#/helper' }, icon('back', 18), 'Helper desk'),
+          el('h1', {}, 'Check and print'),
+          el('p', { class: 'muted' }, 'Highlighted answers need a look. Every edit updates the form preview.')),
+        el('button', { class: 'btn primary lg', type: 'button', onclick: () => window.print() }, icon('printer', 20), 'Print / Save as PDF')),
+      printOptions(app, redraw),
+      el('div', { class: 'checklist' },
+        el('strong', {}, 'Before submitting to the BLO / ERO'),
+        el('ol', {},
+          el('li', {}, 'Paste a passport-size photo'),
+          el('li', {}, 'The voter signs or gives a left-thumb impression'),
+          el('li', {}, 'Attach self-attested proof of age and address (Aadhaar is ticked if the voter has it)'))),
+      el('div', { class: 'review-body' }, el('aside', {}, list), pages)));
+  redraw();
+}
+
+// ---------------------------------------------------------------- routing
+
+function route() {
+  if (S.flowRunning) emit({ type: 'abort' });
+  voice.stop();
+  const [, page, arg] = location.hash.split('/');
+  document.body.dataset.page = page || 'home';
+  if (page === 'fill' && LANGS.some((l) => l.code === arg)) runFlow(arg);
+  else if (page === 'done') renderDone(arg);
+  else if (page === 'review') renderReview(arg);
+  else if (page === 'helper') renderHelperDesk();
+  else renderHome();
+}
+
+async function start() {
+  document.body.prepend(header());
+  const [schema, prompts] = await Promise.all([
+    fetch(`forms/${FORM_ID}/schema.json`).then((r) => r.json()),
+    fetch('data/prompts.json').then((r) => r.json()),
+  ]);
+  S.schema = schema;
+  S.prompts = prompts;
+  window.addEventListener('hashchange', route);
+  route();
+}
+
+start();

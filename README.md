@@ -1,0 +1,129 @@
+# Dhwani: A Voice for All
+
+Fill government forms by speaking.
+
+Dhwani helps people who **cannot read or write** fill an official government form
+by voice in their own language. The first form is **Form 6 (new voter registration)**
+for Karnataka, in **Kannada, Hindi and English**.
+
+The app asks each question aloud, listens to the answer, **reads it back** and waits
+for the voter to say "yes" or "no". At the end it prints the answers onto the
+**official Election Commission Form 6**, ready for the voter's signature or thumb
+impression. A helper (BLO, teacher, volunteer) only checks highlighted answers instead
+of writing every form by hand.
+
+## Run it (one command)
+
+```bash
+docker compose up --build
+```
+
+Then open **http://localhost:3000** in **Chrome or Edge** and allow the microphone.
+
+- No API keys and no `.env` file are needed. `.env.example` is only there for the checklist.
+- The microphone works only on `http://localhost` or `https://`. Opening the app by
+  LAN IP over plain http blocks the microphone; the app then falls back to tap and type.
+- Firefox and Safari have no built-in speech recognition, so answers there are tapped or typed.
+
+Without Docker: `cd public && python -m http.server 3000`, then open http://localhost:3000.
+
+## What a voter does
+
+1. Taps their language (ಕನ್ನಡ / हिन्दी / English). Every later step is spoken, so reading is never needed.
+2. Hears a question, then a beep, then answers aloud.
+3. Hears the answer read back ("ನೀವು ಹೇಳಿದ್ದು … ಇದು ಸರಿಯೇ?") and says yes or no, or taps the green tick or red cross button.
+4. If the answer was wrong, the app offers the recogniser's next-best guess, then asks again.
+   After 3 failures, or on "ಗೊತ್ತಿಲ್ಲ / don't know", the field is left for the helper and marked.
+5. Hands the device to the helper, who reviews and prints the form.
+
+## Built for the risks of speech recognition on official forms
+
+| Risk | What the app does |
+|---|---|
+| A misheard name | Every answer is read back and must be confirmed. Low-confidence answers are flagged for the helper. |
+| Misheard numbers | Numbers are read back one digit at a time. Number words are understood in Kannada (`ಸಾವಿರದ ಒಂಬೈನೂರ ಎಪ್ಪತ್ತೈದು`), Hindi (`उन्नीस सौ पचहत्तर`) and English (`nineteen seventy five`, `double eight`), as well as Kannada and Devanagari digits. |
+| A wrong ID number | Mobile numbers (10 digits, starting 6–9), PIN codes and Aadhaar numbers (Verhoeff checksum) are checked before the read-back. |
+| Logically impossible answers | Impossible dates, applicants under 17, PIN codes outside Karnataka, and "living here since" a year before birth are all flagged. |
+| A device with no Kannada voice | Questions are pre-recorded MP3s, so they always play. To read back free text such as names, the app uses a Kannada voice if the device has one, otherwise a Hindi voice reading the name converted to Devanagari, otherwise it flags the field for the helper. |
+| Privacy | A spoken consent step comes first. Answers stay in the browser tab only (`sessionStorage`). There is no server-side storage, and closing the tab erases everything. |
+| Legal validity | The app never signs and never submits. The voter signs or puts a thumb impression on the printed form and submits it to the BLO/ERO as usual. |
+
+## How the printed form is made
+
+`source-forms/Form_6_English.pdf` is the official blank Form 6 (the 2022 revision).
+`tools/render_pages.py` turns each page into an image, and `tools/find_boxes.py` reads the
+exact position of every character box and tick box from the PDF's own drawing. Those
+positions are stored in `public/forms/form6/schema.json`. The app writes:
+
+- the name in Kannada, one akshara per box, in (1)(a) "Name in official language of State";
+- the same name transliterated into English block letters in (1)(b), which the helper can edit (`ರಾಮಪ್ಪ ಗೌಡ → RAMAPPA GOWDA`);
+- ticks, the mobile number, Aadhaar number, date of birth, address and the declaration on page 2.
+
+The browser renders the Kannada text, so conjuncts like ಕ್ಷ್ಮಿ display correctly, and
+printing gives the official form filled in.
+
+### Form language and lettering
+
+The same answers can be printed on any official edition of Form 6. Each edition is listed
+under `editions` in `schema.json`, with its own page images and box positions:
+
+| Edition | Source | Notes |
+|---|---|---|
+| English | `source-forms/Form_6_English.pdf` (2022) | current form |
+| हिन्दी | `source-forms/Form_6_Hindi.pdf` (2022) | current form |
+| ಕನ್ನಡ (old version) | `source-forms/Form_6_Kannada_2018_old.pdf` (2018) | older form; the app warns the helper to check the BLO / ERO accepts it |
+
+On the "Check and print" screen the helper picks two things:
+
+- **Form language**: which printed form to use. It starts in the voter's language.
+- **Answers written in**: the lettering of the answers in the fields (Kannada, Devanagari or
+  English block letters). It follows the form language unless the helper changes it. Spoken
+  Kannada names are converted to Devanagari or transliterated to English automatically. The
+  English spelling of a name can be corrected in the "In English block letters" boxes.
+
+The 2018 Kannada form asks for a few things the new one doesn't, such as age on 1 January of
+the current year. The app works these out from the date of birth. It has no Aadhaar section,
+and the permanent-address block is left for the helper.
+
+To add another edition (for example the current Kannada form, once available):
+
+1. Put the official PDF in `source-forms/`.
+2. `python tools/render_pages.py source-forms/<file>.pdf public/forms/form6/<code>`
+3. `python tools/find_boxes.py source-forms/<file>.pdf` and copy the box positions into a new
+   edition in `schema.json` (the `"hi"` edition is a good template).
+4. `python tools/preview_layout.py public/forms/form6 out <code>` to check every box lines up.
+
+## Adding another form
+
+There is no app code to change. You need three things:
+
+1. Put the blank PDF in `source-forms/`. Then run `python tools/render_pages.py <pdf> public/forms/<id>`.
+2. Run `python tools/find_boxes.py <pdf>`, and write `public/forms/<id>/schema.json` with the questions (in each language) and the box positions. Check the positions with `python tools/preview_layout.py public/forms/<id> out/`.
+3. Run `python tools/generate_audio.py` to create the spoken questions. It uses free edge-tts voices, needs no key, and only generates new clips.
+
+## Project layout
+
+```
+public/                 the whole app (served as static files)
+  js/app.js             voice flow, helper desk, review screen
+  js/speech.js          clips, speech recognition, read-back voices
+  js/parse.js           numbers, dates, yes/no, choices, Aadhaar checksum
+  js/script.js          akshara splitting, Kannada <-> Devanagari, transliteration
+  js/render.js          draws answers onto the official form pages
+  forms/form6/          schema.json + page images of the official form
+  audio/{kn,hi,en}/     pre-recorded prompts (generated by tools/generate_audio.py)
+tools/                  PDF → images, box finder, layout preview, audio generator
+tests/                  node --test tests/parse.test.mjs
+```
+
+## Dependencies and what happens if they change
+
+- **Speech recognition**: the browser's Web Speech API, which is free and needs no key. If it becomes unavailable, the flow still works by tapping and typing. The next step is to swap in Bhashini (Government of India, free) or self-hosted AI4Bharat IndicConformer models.
+- **Question audio**: MP3 files that ship with the app. They were generated once with edge-tts and can be re-recorded by a person or regenerated with Bhashini or AI4Bharat text-to-speech. No voice service is called at runtime.
+- **Hosting**: one nginx container serving static files.
+
+## Tests
+
+```bash
+node --test tests/parse.test.mjs
+```

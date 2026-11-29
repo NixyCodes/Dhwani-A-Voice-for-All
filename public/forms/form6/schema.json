@@ -1,0 +1,376 @@
+{
+  "id": "form6",
+  "title": { "kn": "ನಮೂನೆ 6 · ಹೊಸ ಮತದಾರರ ಅರ್ಜಿ", "hi": "फ़ॉर्म 6 · नए मतदाता का आवेदन", "en": "Form 6 · New voter application" },
+  "state": { "name": "ಕರ್ನಾಟಕ", "script": "kn" },
+
+  "fields": [
+    {
+      "id": "consent", "type": "yesno", "consent": true,
+      "label": { "kn": "ಒಪ್ಪಿಗೆ", "hi": "सहमति", "en": "Consent" },
+      "q": {
+        "kn": "ನೀವು ಹೇಳುವ ಮಾಹಿತಿಯನ್ನು ಈ ಅರ್ಜಿ ತುಂಬಲು ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ. ಅದನ್ನು ಎಲ್ಲಿಯೂ ಉಳಿಸುವುದಿಲ್ಲ. ಮುಂದುವರಿಯಲು ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇದೆಯೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपकी बताई जानकारी सिर्फ़ यह फ़ॉर्म भरने के लिए इस्तेमाल होगी। इसे कहीं सेव नहीं किया जाएगा। क्या आप आगे बढ़ने के लिए सहमत हैं? हाँ या नहीं बोलिए।",
+        "en": "What you say will be used only to fill this form. It will not be saved anywhere. Do you agree to continue? Please say yes or no."
+      }
+    },
+    {
+      "id": "name", "type": "text",
+      "label": { "kn": "ನಿಮ್ಮ ಹೆಸರು", "hi": "आपका नाम", "en": "Your name" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಹೆಸರು ಏನು? ಈಗ ನಿಮ್ಮ ಹೆಸರು ಮಾತ್ರ ಹೇಳಿ. ಮನೆತನದ ಹೆಸರನ್ನು ಮುಂದೆ ಕೇಳುತ್ತೇನೆ.",
+        "hi": "आपका नाम क्या है? अभी सिर्फ़ अपना नाम बोलिए। उपनाम मैं बाद में पूछूँगी।",
+        "en": "What is your name? Say only your first name now. I will ask your surname next."
+      }
+    },
+    {
+      "id": "surname", "type": "text", "optional": true,
+      "label": { "kn": "ಮನೆತನದ ಹೆಸರು", "hi": "उपनाम", "en": "Surname" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಮನೆತನದ ಹೆಸರು ಅಥವಾ ಉಪನಾಮ ಏನು? ಇಲ್ಲದಿದ್ದರೆ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपका उपनाम या सरनेम क्या है? अगर नहीं है तो नहीं बोलिए।",
+        "en": "What is your surname? If you don't have one, say no."
+      }
+    },
+    {
+      "id": "relation_type", "type": "choice",
+      "label": { "kn": "ಸಂಬಂಧ", "hi": "रिश्ता", "en": "Relative" },
+      "q": {
+        "kn": "ಈಗ ನಿಮ್ಮ ಒಬ್ಬ ಸಂಬಂಧಿಕರ ಹೆಸರು ಬೇಕು. ಯಾರ ಹೆಸರು ಹೇಳುತ್ತೀರಿ? ತಂದೆ, ತಾಯಿ, ಗಂಡ, ಹೆಂಡತಿ, ಅಥವಾ ಪೋಷಕರು?",
+        "hi": "अब आपके किसी एक रिश्तेदार का नाम चाहिए। किसका नाम बताएँगे? पिता, माता, पति, पत्नी या अभिभावक?",
+        "en": "Now I need the name of one relative. Whose name will you give? Father, mother, husband, wife, or guardian?"
+      },
+      "options": [
+        { "value": "father", "icon": "👨", "label": { "kn": "ತಂದೆ", "hi": "पिता", "en": "Father" }, "keywords": ["ತಂದೆ", "ಅಪ್ಪ", "ಅಪ್ಪಾಜಿ", "पिता", "पापा", "बाप", "पिताजी", "father", "dad", "papa", "appa"] },
+        { "value": "mother", "icon": "👩", "label": { "kn": "ತಾಯಿ", "hi": "माता", "en": "Mother" }, "keywords": ["ತಾಯಿ", "ಅಮ್ಮ", "ಅವ್ವ", "माता", "माँ", "मां", "मम्मी", "mother", "mom", "amma"] },
+        { "value": "husband", "icon": "🤵", "label": { "kn": "ಗಂಡ", "hi": "पति", "en": "Husband" }, "keywords": ["ಗಂಡ", "ಪತಿ", "ಯಜಮಾನ", "पति", "husband"] },
+        { "value": "wife", "icon": "👰", "label": { "kn": "ಹೆಂಡತಿ", "hi": "पत्नी", "en": "Wife" }, "keywords": ["ಹೆಂಡತಿ", "ಪತ್ನಿ", "पत्नी", "wife"] },
+        { "value": "guardian", "icon": "🧓", "label": { "kn": "ಪೋಷಕರು", "hi": "अभिभावक", "en": "Guardian" }, "keywords": ["ಪೋಷಕ", "ಗುರು", "अभिभावक", "संरक्षक", "गुरु", "guardian", "guru"] }
+      ]
+    },
+    {
+      "id": "relative_name", "type": "text",
+      "label": { "kn": "ಸಂಬಂಧಿಕರ ಹೆಸರು", "hi": "रिश्तेदार का नाम", "en": "Relative's name" },
+      "q": {
+        "kn": "ಅವರ ಪೂರ್ಣ ಹೆಸರು ಏನು?",
+        "hi": "उनका पूरा नाम क्या है?",
+        "en": "What is their full name?"
+      }
+    },
+    {
+      "id": "mobile", "type": "digits", "length": 10, "validate": "mobile", "optional": true,
+      "label": { "kn": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "hi": "मोबाइल नंबर", "en": "Mobile number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಏನು? ಹತ್ತು ಅಂಕಿಗಳನ್ನು ನಿಧಾನವಾಗಿ ಹೇಳಿ. ಮೊಬೈಲ್ ಇಲ್ಲದಿದ್ದರೆ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपका मोबाइल नंबर क्या है? दसों अंक धीरे-धीरे बोलिए। मोबाइल नहीं है तो नहीं बोलिए।",
+        "en": "What is your mobile number? Say all ten digits slowly. If you don't have a mobile, say no."
+      }
+    },
+    {
+      "id": "has_aadhaar", "type": "yesno",
+      "label": { "kn": "ಆಧಾರ್ ಕಾರ್ಡ್ ಇದೆಯೇ", "hi": "आधार कार्ड है?", "en": "Has Aadhaar card" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಬಳಿ ಆಧಾರ್ ಕಾರ್ಡ್ ಇದೆಯೇ?",
+        "hi": "क्या आपके पास आधार कार्ड है?",
+        "en": "Do you have an Aadhaar card?"
+      }
+    },
+    {
+      "id": "aadhaar", "type": "digits", "length": 12, "validate": "aadhaar", "allowUnknown": true,
+      "when": { "field": "has_aadhaar", "equals": "yes" },
+      "label": { "kn": "ಆಧಾರ್ ಸಂಖ್ಯೆ", "hi": "आधार नंबर", "en": "Aadhaar number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಆಧಾರ್ ಸಂಖ್ಯೆ ಹೇಳಿ. ಹನ್ನೆರಡು ಅಂಕಿಗಳನ್ನು ನಿಧಾನವಾಗಿ ಹೇಳಿ. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "अपना आधार नंबर बोलिए। बारह अंक धीरे-धीरे बोलिए। याद नहीं है तो पता नहीं बोलिए।",
+        "en": "Please say your Aadhaar number, all twelve digits slowly. If you don't know it, say don't know."
+      }
+    },
+    {
+      "id": "gender", "type": "choice",
+      "label": { "kn": "ಲಿಂಗ", "hi": "लिंग", "en": "Gender" },
+      "q": {
+        "kn": "ನೀವು ಪುರುಷರೇ, ಮಹಿಳೆಯೇ, ಅಥವಾ ತೃತೀಯ ಲಿಂಗದವರೇ?",
+        "hi": "आप पुरुष हैं, महिला हैं, या तृतीय लिंग?",
+        "en": "Are you male, female, or third gender?"
+      },
+      "options": [
+        { "value": "male", "icon": "👨", "label": { "kn": "ಪುರುಷ", "hi": "पुरुष", "en": "Male" }, "keywords": ["ಪುರುಷ", "ಗಂಡಸು", "ಗಂಡು", "पुरुष", "आदमी", "मर्द", "male", "man", "gents"] },
+        { "value": "female", "icon": "👩", "label": { "kn": "ಮಹಿಳೆ", "hi": "महिला", "en": "Female" }, "keywords": ["ಮಹಿಳೆ", "ಹೆಂಗಸು", "ಹೆಣ್ಣು", "ಸ್ತ್ರೀ", "महिला", "औरत", "स्त्री", "female", "woman", "lady", "ladies"] },
+        { "value": "third", "icon": "🧑", "label": { "kn": "ತೃತೀಯ ಲಿಂಗ", "hi": "तृतीय लिंग", "en": "Third gender" }, "keywords": ["ತೃತೀಯ", "ಮಂಗಳಮುಖಿ", "ಟ್ರಾನ್ಸ್", "तृतीय", "किन्नर", "ट्रांसजेंडर", "third", "transgender"] }
+      ]
+    },
+    {
+      "id": "dob_day", "type": "day", "allowUnknown": true,
+      "label": { "kn": "ಹುಟ್ಟಿದ ದಿನ", "hi": "जन्म का दिन", "en": "Birth day" },
+      "q": {
+        "kn": "ನೀವು ಹುಟ್ಟಿದ ದಿನಾಂಕ ಯಾವುದು? ಮೊದಲು ದಿನ ಮಾತ್ರ ಹೇಳಿ. ಉದಾಹರಣೆಗೆ, ಹದಿನೈದು.",
+        "hi": "आपकी जन्म तारीख क्या है? पहले सिर्फ़ दिन बोलिए, जैसे पंद्रह।",
+        "en": "What is your date of birth? First, say only the day, for example fifteen."
+      }
+    },
+    {
+      "id": "dob_month", "type": "month", "allowUnknown": true,
+      "label": { "kn": "ಹುಟ್ಟಿದ ತಿಂಗಳು", "hi": "जन्म का महीना", "en": "Birth month" },
+      "q": {
+        "kn": "ಯಾವ ತಿಂಗಳು? ತಿಂಗಳ ಹೆಸರು ಅಥವಾ ಸಂಖ್ಯೆ ಹೇಳಿ.",
+        "hi": "कौन सा महीना? महीने का नाम या नंबर बोलिए।",
+        "en": "Which month? Say the month name or its number."
+      }
+    },
+    {
+      "id": "dob_year", "type": "year", "allowUnknown": true,
+      "label": { "kn": "ಹುಟ್ಟಿದ ವರ್ಷ", "hi": "जन्म का साल", "en": "Birth year" },
+      "q": {
+        "kn": "ಯಾವ ವರ್ಷ? ಉದಾಹರಣೆಗೆ, ಸಾವಿರದ ಒಂಬೈನೂರ ಎಪ್ಪತ್ತೈದು.",
+        "hi": "कौन सा साल? जैसे उन्नीस सौ पचहत्तर।",
+        "en": "Which year? For example, nineteen seventy-five."
+      }
+    },
+    {
+      "id": "house_no", "type": "text", "optional": true,
+      "label": { "kn": "ಮನೆ ಸಂಖ್ಯೆ", "hi": "मकान नंबर", "en": "House number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಮನೆ ಸಂಖ್ಯೆ ಏನು? ಇಲ್ಲದಿದ್ದರೆ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपका मकान नंबर क्या है? नहीं है तो नहीं बोलिए।",
+        "en": "What is your house number? If there is none, say no."
+      }
+    },
+    {
+      "id": "street", "type": "text", "optional": true,
+      "label": { "kn": "ಬೀದಿ / ಬಡಾವಣೆ", "hi": "गली / मोहल्ला", "en": "Street / area" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಬೀದಿ ಅಥವಾ ಬಡಾವಣೆಯ ಹೆಸರು ಏನು?",
+        "hi": "आपकी गली या मोहल्ले का नाम क्या है?",
+        "en": "What is the name of your street or area?"
+      }
+    },
+    {
+      "id": "town_village", "type": "text",
+      "label": { "kn": "ಊರು / ಗ್ರಾಮ", "hi": "शहर / गाँव", "en": "Town / village" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಊರು ಅಥವಾ ಗ್ರಾಮದ ಹೆಸರು ಏನು?",
+        "hi": "आपके शहर या गाँव का नाम क्या है?",
+        "en": "What is the name of your town or village?"
+      }
+    },
+    {
+      "id": "post_office", "type": "text", "allowUnknown": true,
+      "label": { "kn": "ಅಂಚೆ ಕಚೇರಿ", "hi": "डाकघर", "en": "Post office" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಅಂಚೆ ಕಚೇರಿ ಯಾವುದು?",
+        "hi": "आपका डाकघर कौन सा है?",
+        "en": "Which is your post office?"
+      }
+    },
+    {
+      "id": "pin", "type": "digits", "length": 6, "validate": "pin", "allowUnknown": true,
+      "label": { "kn": "ಪಿನ್ ಕೋಡ್", "hi": "पिन कोड", "en": "PIN code" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಪಿನ್ ಕೋಡ್ ಹೇಳಿ. ಆರು ಅಂಕಿಗಳು. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "अपना पिन कोड बोलिए, छह अंक। पता नहीं तो पता नहीं बोलिए।",
+        "en": "Please say your PIN code, six digits. If you don't know it, say don't know."
+      }
+    },
+    {
+      "id": "taluk", "type": "text", "allowUnknown": true,
+      "label": { "kn": "ತಾಲ್ಲೂಕು", "hi": "तहसील", "en": "Taluk / tehsil" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ತಾಲ್ಲೂಕು ಯಾವುದು?",
+        "hi": "आपकी तहसील या तालुका कौन सी है?",
+        "en": "Which is your taluk or tehsil?"
+      }
+    },
+    {
+      "id": "district", "type": "text",
+      "label": { "kn": "ಜಿಲ್ಲೆ", "hi": "ज़िला", "en": "District" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಜಿಲ್ಲೆ ಯಾವುದು?",
+        "hi": "आपका ज़िला कौन सा है?",
+        "en": "Which is your district?"
+      }
+    },
+    {
+      "id": "resident_since", "type": "year", "allowUnknown": true,
+      "label": { "kn": "ಈ ವಿಳಾಸದಲ್ಲಿ ಯಾವಾಗಿನಿಂದ", "hi": "इस पते पर कब से", "en": "Living here since" },
+      "q": {
+        "kn": "ನೀವು ಈ ವಿಳಾಸದಲ್ಲಿ ಯಾವ ವರ್ಷದಿಂದ ವಾಸವಾಗಿದ್ದೀರಿ?",
+        "hi": "आप इस पते पर किस साल से रह रहे हैं?",
+        "en": "Since which year have you lived at this address?"
+      }
+    },
+    {
+      "id": "birth_village", "type": "text", "allowUnknown": true,
+      "label": { "kn": "ಹುಟ್ಟಿದ ಊರು", "hi": "जन्म स्थान", "en": "Place of birth" },
+      "q": {
+        "kn": "ನೀವು ಹುಟ್ಟಿದ ಊರು ಯಾವುದು?",
+        "hi": "आप किस गाँव या शहर में पैदा हुए थे?",
+        "en": "In which village or town were you born?"
+      }
+    },
+    {
+      "id": "birth_district", "type": "text", "allowUnknown": true,
+      "label": { "kn": "ಹುಟ್ಟಿದ ಊರಿನ ಜಿಲ್ಲೆ", "hi": "जन्म का ज़िला", "en": "District of birth" },
+      "q": {
+        "kn": "ಆ ಊರು ಯಾವ ಜಿಲ್ಲೆಯಲ್ಲಿದೆ?",
+        "hi": "वह किस ज़िले में है?",
+        "en": "Which district is that in?"
+      }
+    },
+    {
+      "id": "disability", "type": "choice",
+      "label": { "kn": "ಅಂಗವೈಕಲ್ಯ", "hi": "विकलांगता", "en": "Disability" },
+      "q": {
+        "kn": "ನಿಮಗೆ ಯಾವುದಾದರೂ ಅಂಗವೈಕಲ್ಯ ಇದೆಯೇ? ಇಲ್ಲ, ನಡೆಯಲು ತೊಂದರೆ, ಕಣ್ಣು ಕಾಣದಿರುವುದು, ಅಥವಾ ಕಿವಿ ಮತ್ತು ಮಾತಿನ ತೊಂದರೆ?",
+        "hi": "क्या आपको कोई विकलांगता है? नहीं, चलने में दिक्कत, देखने में दिक्कत, या सुनने और बोलने में दिक्कत?",
+        "en": "Do you have any disability? None, difficulty walking, difficulty seeing, or difficulty hearing and speaking?"
+      },
+      "options": [
+        { "value": "none", "weak": true, "icon": "✋", "label": { "kn": "ಇಲ್ಲ", "hi": "नहीं", "en": "None" }, "keywords": ["ಇಲ್ಲ", "ಏನೂ ಇಲ್ಲ", "नहीं", "कोई नहीं", "no", "none", "nothing"] },
+        { "value": "locomotive", "icon": "🦯", "label": { "kn": "ನಡೆಯಲು ತೊಂದರೆ", "hi": "चलने में दिक्कत", "en": "Walking" }, "keywords": ["ನಡೆ", "ಕಾಲು", "ಓಡಾಡ", "चल", "पैर", "walk", "leg", "locomotive"] },
+        { "value": "visual", "icon": "👁️", "label": { "kn": "ದೃಷ್ಟಿ ತೊಂದರೆ", "hi": "देखने में दिक्कत", "en": "Seeing" }, "keywords": ["ಕಣ್ಣು", "ಕಾಣ", "ದೃಷ್ಟಿ", "ಕುರುಡ", "देख", "दिख", "आंख", "आँख", "अंधा", "see", "eye", "blind", "visual"] },
+        { "value": "deaf", "icon": "🦻", "label": { "kn": "ಕಿವಿ / ಮಾತು ತೊಂದರೆ", "hi": "सुनने / बोलने में दिक्कत", "en": "Hearing / speech" }, "keywords": ["ಕಿವಿ", "ಕೇಳ", "ಮಾತು", "ಮೂಕ", "ಕಿವುಡ", "सुन", "बोल", "बहरा", "गूंगा", "hear", "deaf", "speak", "dumb"] }
+      ]
+    }
+  ],
+
+  "helperFields": [
+    { "id": "ac_no", "label": { "kn": "ವಿಧಾನಸಭಾ ಕ್ಷೇತ್ರ ಸಂಖ್ಯೆ", "hi": "विधानसभा क्षेत्र संख्या", "en": "Assembly constituency no." } },
+    { "id": "ac_name", "label": { "kn": "ವಿಧಾನಸಭಾ ಕ್ಷೇತ್ರದ ಹೆಸರು", "hi": "विधानसभा क्षेत्र का नाम", "en": "Assembly constituency name" } }
+  ],
+
+  "editions": {
+    "en": { "label": "English", "script": "latin", "source": "Form_6_English.pdf", "page": {"width": 612, "height": 842, "images": ["page1.png", "page2.png"]},
+      "layout": [
+        {"page": 1, "kind": "text", "from": "ac_no", "box": [307.6, 129.5, 329.4, 141.5], "align": "center"},
+        {"page": 1, "kind": "text", "from": "ac_name", "box": [392, 128, 588, 141], "transform": "native"},
+        {"page": 1, "kind": "boxes", "from": "name", "transform": "native", "rows": [{"y": [210, 223], "x": [243.2, 260.7, 278.3, 295.8, 313.3, 330.8, 348.4, 365.9, 383.7, 401.2, 418.7, 436.3, 453.8, 472.5]}, {"y": [224, 237], "x": [29.0, 46.8, 63.9, 80.2, 96.5, 112.9, 129.2, 145.5, 161.8, 178.2, 194.2, 210.6, 226.9, 243.2, 260.7, 278.3, 295.8, 313.3, 330.8, 348.4, 365.9, 383.7, 401.2, 418.7, 436.3, 453.8, 472.5]}]},
+        {"page": 1, "kind": "boxes", "from": "surname", "transform": "native", "rows": [{"y": [252, 265], "x": [115.3, 134.0, 152.7, 171.4, 190.2, 208.9, 227.6, 246.3, 265.1, 284.0, 302.5, 321.5, 340.0, 358.9, 377.7, 396.4, 415.1, 433.8, 452.6, 472.5]}]},
+        {"page": 1, "kind": "boxes", "from": "name", "transform": "latin", "rows": [{"y": [307, 321], "x": [243.2, 260.7, 278.3, 295.8, 313.3, 330.8, 348.4, 365.9, 383.7, 401.2, 418.7, 436.3, 453.8, 472.5]}, {"y": [321, 335], "x": [30.3, 49.2, 67.7, 85.2, 102.8, 120.3, 137.8, 155.3, 172.9, 190.4, 207.9, 225.7, 243.2, 260.7, 278.3, 295.8, 313.3, 330.8, 348.4, 365.9, 383.7, 400.9, 418.7, 436.5, 453.8, 472.5]}]},
+        {"page": 1, "kind": "boxes", "from": "surname", "transform": "latin", "rows": [{"y": [340, 354], "x": [115.3, 134.0, 152.7, 171.4, 190.2, 208.9, 227.6, 246.3, 265.1, 284.0, 302.5, 321.5, 340.0, 358.9, 377.7, 396.4, 415.1, 433.8, 452.6, 472.5]}]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "father", "box": [32.5, 387, 53.4, 400]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "mother", "box": [130.2, 387, 149.4, 400]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "husband", "box": [245.5, 387, 264.9, 400]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "wife", "box": [361.0, 387, 380.2, 400]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "guardian", "box": [32.5, 409, 53.4, 423]},
+        {"page": 1, "kind": "boxes", "from": "relative_name", "transform": "native", "rows": [{"y": [429, 442], "x": [31.5, 50.9, 70.8, 90.0, 109.3, 129.2, 148.1, 167.3, 186.6, 205.7, 225.0, 244.2, 263.4, 282.6, 301.8, 321.0, 340.4, 359.9, 379.1, 398.5, 418.0, 437.2, 456.9, 476.1, 495.5, 514.8, 534.2, 553.7, 580.5]}]},
+        {"page": 1, "kind": "boxes", "from": "relative_name", "transform": "latin", "rows": [{"y": [461, 475], "x": [31.5, 50.9, 70.8, 90.0, 109.3, 129.2, 148.1, 167.3, 186.6, 205.7, 225.0, 244.2, 263.4, 282.6, 301.8, 321.0, 340.4, 359.9, 379.1, 398.5, 418.0, 437.2, 456.9, 476.1, 495.5, 514.8, 534.2, 553.7, 580.5]}]},
+        {"page": 1, "kind": "boxes", "from": "mobile", "rows": [{"y": [490, 503], "x": [301.8, 321.0, 340.4, 359.9, 379.1, 398.5, 418.0, 437.2, 456.9, 476.1, 495.5]}]},
+        {"page": 1, "kind": "tick", "from": "has_aadhaar", "equals": "yes", "box": [50.9, 559, 70.8, 573]},
+        {"page": 1, "kind": "boxes", "from": "aadhaar", "rows": [{"y": [559, 573], "x": [205.7, 225.0, 244.2, 263.4, 282.6, 301.8, 321.0, 340.4, 359.9, 379.1, 398.5, 418.0, 437.2]}]},
+        {"page": 1, "kind": "tick", "from": "has_aadhaar", "equals": "no", "box": [50.9, 582, 70.8, 595]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "male", "box": [129.2, 605, 148.1, 618]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "female", "box": [225.0, 605, 244.2, 618]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "third", "box": [321.0, 605, 340.4, 618]},
+        {"page": 1, "kind": "boxes", "from": "@dob", "cover": true, "rows": [{"y": [624, 638], "x": [167.3, 186.6, 205.7, 225.0, 244.2, 263.4, 282.6, 301.8, 321.0, 340.4, 359.9]}]},
+        {"page": 1, "kind": "tick", "from": "has_aadhaar", "equals": "yes", "box": [50.9, 680, 70.8, 694]},
+        {"page": 1, "kind": "text", "from": "house_no", "box": [94, 750, 318, 762], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "street", "box": [327, 750, 578, 762], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "town_village", "box": [156, 764.5, 318, 777.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "post_office", "box": [380, 764.5, 578, 777.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "pin", "box": [140, 780.5, 318, 793.5]},
+        {"page": 1, "kind": "text", "from": "taluk", "box": [429, 780.5, 578, 793.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "district", "box": [130, 796.5, 318, 809.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "@state", "box": [370, 796.5, 578, 809.5]},
+        {"page": 2, "kind": "tick", "from": "has_aadhaar", "equals": "yes", "box": [457.4, 94, 476.6, 110]},
+        {"page": 2, "kind": "tick", "from": "disability", "equals": "locomotive", "box": [262.9, 217, 282.3, 230]},
+        {"page": 2, "kind": "tick", "from": "disability", "equals": "visual", "box": [391.3, 217, 409.3, 230]},
+        {"page": 2, "kind": "tick", "from": "disability", "equals": "deaf", "box": [457.4, 217, 476.6, 230]},
+        {"page": 2, "kind": "text", "from": "birth_village", "box": [306, 376, 470, 388], "transform": "native"},
+        {"page": 2, "kind": "text", "from": "birth_district", "box": [55, 392.5, 262, 404.5], "transform": "native"},
+        {"page": 2, "kind": "text", "from": "@state", "box": [350, 392.5, 470, 404.5]},
+        {"page": 2, "kind": "text", "from": "resident_since", "box": [408, 409, 490, 421]},
+        {"page": 2, "kind": "text", "from": "@today", "box": [44, 539, 124, 551]},
+        {"page": 2, "kind": "text", "from": "town_village", "box": [48, 552.5, 124, 564.5], "transform": "native"}
+      ] },
+    "hi": { "label": "हिन्दी", "script": "deva", "source": "Form_6_Hindi.pdf", "page": {"width": 595, "height": 842, "images": ["hi/page1.png", "hi/page2.png"]},
+      "layout": [
+        {"page": 1, "kind": "text", "from": "ac_no", "box": [323.2, 129.5, 345.6, 141.5], "align": "center"},
+        {"page": 1, "kind": "text", "from": "ac_name", "box": [380, 128, 515, 141], "transform": "native"},
+        {"page": 1, "kind": "boxes", "from": "name", "transform": "native", "rows": [{"y": [199, 212], "x": [244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9]}, {"y": [213, 226], "x": [101.9, 119.6, 137.3, 155.2, 172.9, 190.8, 208.6, 226.4, 244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9]}]},
+        {"page": 1, "kind": "boxes", "from": "surname", "transform": "native", "rows": [{"y": [241, 254], "x": [172.9, 190.8, 208.6, 226.4, 244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9]}]},
+        {"page": 1, "kind": "boxes", "from": "name", "transform": "latin", "rows": [{"y": [297, 310], "x": [244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9]}, {"y": [310, 324], "x": [101.9, 119.6, 137.3, 155.2, 172.9, 190.8, 208.6, 226.4, 244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9]}]},
+        {"page": 1, "kind": "boxes", "from": "surname", "transform": "latin", "rows": [{"y": [338, 352], "x": [172.9, 190.8, 208.6, 226.4, 244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9]}]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "father", "box": [101.9, 380, 119.6, 393]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "mother", "box": [172.9, 380, 190.8, 393]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "husband", "box": [244.3, 380, 261.6, 393]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "wife", "box": [313.3, 380, 330.6, 393]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "guardian", "box": [382.3, 386, 399.6, 401]},
+        {"page": 1, "kind": "boxes", "from": "relative_name", "transform": "native", "rows": [{"y": [411, 425], "x": [101.9, 119.6, 137.3, 155.2, 172.9, 190.8, 208.6, 226.4, 244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9, 436.1, 455.4, 474.6, 494.0, 513.5]}]},
+        {"page": 1, "kind": "boxes", "from": "relative_name", "transform": "latin", "rows": [{"y": [439, 453], "x": [101.9, 119.6, 137.3, 155.2, 172.9, 190.8, 208.6, 226.4, 244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9, 436.1, 455.4, 474.6, 494.0, 513.5]}]},
+        {"page": 1, "kind": "boxes", "from": "mobile", "rows": [{"y": [459, 472], "x": [278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9, 436.1, 455.4]}]},
+        {"page": 1, "kind": "tick", "from": "has_aadhaar", "equals": "yes", "box": [119.6, 539, 137.3, 552]},
+        {"page": 1, "kind": "boxes", "from": "aadhaar", "rows": [{"y": [539, 552], "x": [244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9, 436.1, 455.4]}]},
+        {"page": 1, "kind": "tick", "from": "has_aadhaar", "equals": "no", "box": [119.6, 557, 137.3, 570]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "male", "box": [190.8, 574, 208.6, 588]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "female", "box": [261.6, 574, 278.9, 588]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "third", "box": [330.6, 574, 347.9, 588]},
+        {"page": 1, "kind": "boxes", "from": "@dob", "cover": true, "rows": [{"y": [592, 606], "x": [244.3, 261.6, 278.9, 296.2, 313.3, 330.6, 347.9, 365.2, 382.3, 399.6, 416.9]}]},
+        {"page": 1, "kind": "tick", "from": "has_aadhaar", "equals": "yes", "box": [105.0, 656, 124.3, 669]},
+        {"page": 1, "kind": "text", "from": "house_no", "box": [312, 737, 376, 749], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "street", "box": [493, 737, 532, 749], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "town_village", "box": [259, 751.5, 376, 763.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "post_office", "box": [411, 751.5, 532, 763.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "pin", "box": [259, 766.5, 376, 778.5]},
+        {"page": 1, "kind": "text", "from": "taluk", "box": [450, 766.5, 532, 778.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "district", "box": [246, 781.5, 376, 793.5], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "@state", "box": [446, 781.5, 532, 793.5]},
+        {"page": 2, "kind": "tick", "from": "has_aadhaar", "equals": "yes", "box": [415.8, 87, 435.2, 101]},
+        {"page": 2, "kind": "tick", "from": "disability", "equals": "locomotive", "box": [260.6, 222, 280.1, 236]},
+        {"page": 2, "kind": "tick", "from": "disability", "equals": "visual", "box": [338.4, 222, 357.8, 236]},
+        {"page": 2, "kind": "tick", "from": "disability", "equals": "deaf", "box": [416.2, 222, 435.6, 236]},
+        {"page": 2, "kind": "text", "from": "birth_village", "box": [268, 372, 474, 384], "transform": "native"},
+        {"page": 2, "kind": "text", "from": "birth_district", "box": [74, 385.5, 258, 397.5], "transform": "native"},
+        {"page": 2, "kind": "text", "from": "@state", "box": [286, 385.5, 424, 397.5]},
+        {"page": 2, "kind": "text", "from": "resident_since", "box": [285, 402, 396, 414]},
+        {"page": 2, "kind": "text", "from": "@today", "box": [96, 522.5, 170, 534.5]},
+        {"page": 2, "kind": "text", "from": "town_village", "box": [94, 535.5, 164, 547.5], "transform": "native"}
+      ] },
+    "kn": { "label": "ಕನ್ನಡ", "note": "old version", "old": true, "script": "kn", "source": "Form_6_Kannada_2018_old.pdf", "page": {"width": 612, "height": 792, "images": ["kn/page1.png", "kn/page2.png", "kn/page3.png"]},
+      "layout": [
+        {"page": 1, "kind": "text", "from": "ac_no", "box": [62, 207, 92, 219], "align": "center"},
+        {"page": 1, "kind": "text", "from": "ac_name", "box": [94, 207, 245, 219], "transform": "native"},
+        {"page": 1, "kind": "tick", "from": "consent", "equals": "yes", "box": [196.7, 246, 213.6, 262]},
+        {"page": 1, "kind": "text", "from": "name", "box": [122, 304, 556, 317], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "surname", "box": [213, 320, 556, 336], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "relative_name", "box": [146, 354, 552, 366], "transform": "native"},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "father", "box": [235.3, 370, 253.9, 386]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "mother", "box": [293.3, 370, 311.9, 386]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "husband", "box": [355.2, 370, 373.7, 386]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "wife", "box": [426.4, 370, 445.0, 386]},
+        {"page": 1, "kind": "tick", "from": "relation_type", "equals": "guardian", "box": [500.0, 370, 518.6, 386]},
+        {"page": 1, "kind": "text", "from": "@jan_year", "box": [207, 398, 232, 409], "align": "center"},
+        {"page": 1, "kind": "boxes", "from": "@age_years", "rows": [{"y": [401, 417], "x": [346.8, 365.4]}, {"y": [401, 417], "x": [372.1, 390.7]}]},
+        {"page": 1, "kind": "boxes", "from": "@age_months", "rows": [{"y": [401, 417], "x": [448.4, 467.0]}, {"y": [401, 417], "x": [471.7, 490.3]}]},
+        {"page": 1, "kind": "boxes", "from": "@dob_dd", "rows": [{"y": [432, 444], "x": [320.8, 335.6]}, {"y": [432, 444], "x": [342.2, 357.1]}]},
+        {"page": 1, "kind": "boxes", "from": "@dob_mm", "rows": [{"y": [432, 444], "x": [379.8, 394.7]}, {"y": [432, 444], "x": [401.3, 416.2]}]},
+        {"page": 1, "kind": "boxes", "from": "@dob_yyyy", "rows": [{"y": [432, 444], "x": [435.4, 450.2]}, {"y": [432, 444], "x": [456.7, 471.8]}, {"y": [432, 444], "x": [477.2, 492.2]}, {"y": [432, 444], "x": [497.5, 512.5]}]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "male", "box": [306.0, 448, 321.1, 460]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "female", "box": [390.8, 449, 406.0, 461]},
+        {"page": 1, "kind": "tick", "from": "gender", "equals": "third", "box": [482.5, 449, 497.5, 461]},
+        {"page": 1, "kind": "text", "from": "house_no", "box": [384, 468, 554, 480], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "street", "box": [150, 486, 554, 499], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "town_village", "box": [150, 503, 554, 515], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "post_office", "box": [150, 518, 278, 530], "transform": "native"},
+        {"page": 1, "kind": "boxes", "from": "pin", "rows": [{"y": [518, 530], "x": [350.4, 365.4]}, {"y": [518, 530], "x": [371.9, 386.9]}, {"y": [518, 530], "x": [392.3, 407.3]}, {"y": [518, 530], "x": [412.6, 427.7]}, {"y": [518, 530], "x": [432.0, 447.0]}, {"y": [518, 530], "x": [452.3, 467.3]}]},
+        {"page": 1, "kind": "text", "from": "district", "box": [150, 533, 239, 545], "transform": "native"},
+        {"page": 1, "kind": "text", "from": "@state", "box": [355, 533, 554, 545]},
+        {"page": 1, "kind": "tick", "from": "disability", "equals": "visual", "box": [272.3, 682, 290.9, 698]},
+        {"page": 1, "kind": "tick", "from": "disability", "equals": "deaf", "box": [458.4, 682, 476.9, 698]},
+        {"page": 1, "kind": "tick", "from": "disability", "equals": "locomotive", "box": [313.4, 698, 332.0, 714]},
+        {"page": 1, "kind": "boxes", "from": "mobile", "rows": [{"y": [733, 745], "x": [248.5, 263.5]}, {"y": [733, 745], "x": [270.0, 285.0]}, {"y": [733, 745], "x": [290.4, 305.4]}, {"y": [733, 745], "x": [310.8, 325.7]}, {"y": [733, 745], "x": [330.1, 345.1]}, {"y": [733, 745], "x": [350.4, 365.4]}, {"y": [733, 745], "x": [370.2, 385.1]}, {"y": [733, 745], "x": [390.4, 405.4]}, {"y": [733, 745], "x": [411.0, 426.0]}, {"y": [733, 745], "x": [431.9, 446.9]}]},
+        {"page": 2, "kind": "text", "from": "birth_village", "box": [334, 53, 357, 64], "transform": "native"},
+        {"page": 2, "kind": "text", "from": "birth_district", "box": [379, 53, 406, 64], "transform": "native"},
+        {"page": 2, "kind": "text", "from": "@state", "box": [432, 53, 471, 64]},
+        {"page": 2, "kind": "text", "from": "resident_since", "box": [258, 71, 302, 82], "align": "center"},
+        {"page": 2, "kind": "text", "from": "town_village", "box": [79, 363, 133, 373], "transform": "native"},
+        {"page": 2, "kind": "text", "from": "@today", "box": [90, 388, 148, 398]},
+        {"page": 3, "kind": "text", "from": "@fullname", "box": [163, 221, 208, 232], "transform": "native"},
+        {"page": 3, "kind": "text", "from": "house_no", "box": [372, 257, 465, 268], "transform": "native"},
+        {"page": 3, "kind": "text", "from": "street", "box": [293, 274, 465, 286], "transform": "native"},
+        {"page": 3, "kind": "text", "from": "town_village", "box": [293, 291, 465, 303], "transform": "native"},
+        {"page": 3, "kind": "text", "from": "post_office", "box": [112, 308, 288, 320], "transform": "native"},
+        {"page": 3, "kind": "boxes", "from": "pin", "rows": [{"y": [309, 320], "x": [345.7, 360.6]}, {"y": [309, 320], "x": [367.2, 382.1]}, {"y": [309, 320], "x": [387.6, 402.5]}, {"y": [309, 320], "x": [407.9, 422.9]}, {"y": [309, 320], "x": [427.2, 442.2]}, {"y": [309, 320], "x": [447.6, 462.5]}]},
+        {"page": 3, "kind": "text", "from": "district", "box": [84, 327, 288, 339], "transform": "native"},
+        {"page": 3, "kind": "text", "from": "@state", "box": [400, 327, 555, 339]}
+      ] }
+  }
+}

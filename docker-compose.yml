@@ -1,0 +1,8 @@
+services:
+  dhwani:
+    build: .
+    image: dhwani:latest
+    container_name: dhwani
+    ports:
+      - "3000:80"
+    restart: unless-stopped

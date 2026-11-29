@@ -1,0 +1,6 @@
+.git
+source-forms
+tools
+tests
+*.md
+.env
