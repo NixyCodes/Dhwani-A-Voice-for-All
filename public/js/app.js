@@ -1,6 +1,6 @@
 import { Voice, canListen } from './speech.js';
 import {
-  cleanText, parseChoice, parseDigits, parseMonth, parseNumber, parseYesNo, saysNone, saysUnknown, verhoeffValid,
+  cleanText, parseChoice, parseCommand, parseDigits, parseMonth, parseNumber, parseYesNo, saysNone, saysUnknown, verhoeffValid,
 } from './parse.js';
 import { icon } from './icons.js';
 import { renderForm } from './render.js';
@@ -174,6 +174,22 @@ function uiAnswer(ev, field) {
   return null;
 }
 
+// "Repeat", "type", "skip" said aloud work like the three buttons.
+function spokenCommand(heard) {
+  const alts = heard.alternatives || [];
+  return alts.slice(0, 2).map((a) => parseCommand(a.transcript)).find(Boolean) || null;
+}
+
+// The voter said "type": open the keyboard and wait for a typed answer or a tap.
+async function waitForTyping() {
+  setMic('idle');
+  showTyper(true);
+  return step(never);
+}
+
+// Seconds of silence that end an answer: longer for numbers, said digit by digit.
+const pauseFor = (field) => (field?.type === 'digits' ? 2200 : 1400);
+
 async function confirm(field, cand, isAlternative) {
   showConfirm(field, cand.value);
   const flags = [];
@@ -195,10 +211,13 @@ async function confirm(field, cand, isAlternative) {
 
   for (let tries = 0; tries < 2; tries++) {
     setMic('listening');
-    await voice.beep();
     r = await step(voice.listen({ onInterim: showHeard }));
     setMic('idle');
     if (r.type !== 'voice') return fromUi(r);
+    const cmd = spokenCommand(r.v);
+    if (cmd === 'repeat') return { answer: 'repeat' };
+    if (cmd === 'skip') return { answer: 'direct', outcome: { value: null, source: 'skip', flags: ['skipped'] } };
+    if (cmd === 'type') return fromUi(await waitForTyping());
     const yn = (r.v.alternatives || []).map((a) => parseYesNo(a.transcript)).find(Boolean);
     if (yn) return { answer: yn, flags };
     if (r.v.error === 'not-allowed' || r.v.error === 'unsupported') break;
@@ -230,8 +249,7 @@ async function askField(field) {
       r = await step(never);
     } else {
       setMic('listening');
-      await voice.beep();
-      r = await step(voice.listen({ onInterim: showHeard }));
+      r = await step(voice.listen({ onInterim: showHeard, pause: pauseFor(field) }));
       setMic('idle');
     }
     if (r.type !== 'voice') {
@@ -248,16 +266,29 @@ async function askField(field) {
       attempt--;
       continue;
     }
+    if (heard.error === 'network') {
+      showNotice('Speech recognition needs an internet connection. Type or tap the answers until it is back.');
+      showTyper(true);
+    }
     if (heard.error) {
       if (attempt >= 3) {
         await step(say('skipped'));
         return { value: null, source: 'skip', flags: ['not_understood'] };
       }
-      r = await step(say('sorry'));
+      r = await step(say(heard.error === 'no-speech' ? 'no_speech' : 'sorry'));
       continue;
     }
 
     showHeard(heard.alternatives[0].transcript);
+    const cmd = spokenCommand(heard);
+    if (cmd === 'repeat') { attempt--; continue; }
+    if (cmd === 'skip') return { value: null, source: 'skip', flags: ['skipped'] };
+    if (cmd === 'type') {
+      const o = uiAnswer(await waitForTyping(), field);
+      if (o) return o;
+      attempt--;
+      continue;
+    }
     const parsed = interpret(field, heard.alternatives);
     if (parsed.unknown) {
       await step(say('skipped'));
@@ -309,6 +340,7 @@ async function runFlow(langCode) {
   try {
     setMic('speaking');
     await step(say('welcome'));
+    if (canListen) await step(say('commands_hint'));
     for (let i = 0; i < fieldsFor(app).length; i++) {
       const field = fieldsFor(app)[i];
       setProgress(i, fieldsFor(app).length);

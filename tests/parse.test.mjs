@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  parseChoice, parseDigits, parseMonth, parseNumber, parseYesNo, saysNone, saysUnknown, verhoeffValid,
+  parseChoice, parseCommand, parseDigits, parseMonth, parseNumber, parseYesNo, saysNone, saysUnknown, verhoeffValid,
 } from '../public/js/parse.js';
 import { devanagariToKannada, splitAksharas, toLatinBlock } from '../public/js/script.js';
 
@@ -95,4 +95,20 @@ test('transliteration to English block letters', () => {
   assert.equal(toLatinBlock('संजय'), 'SANJAY');
   assert.equal(toLatinBlock('Ravi Kumar'), 'RAVI KUMAR');
   assert.equal(devanagariToKannada('राम'), 'ರಾಮ');
+});
+
+test('spoken repeat / type / skip commands', () => {
+  for (const t of ['repeat', 'please repeat', 'फिर से बोलो', 'फिर से बोले', 'fir se bole', 'दोबारा बोलिए', 'ಮತ್ತೆ ಹೇಳಿ', 'ಇನ್ನೊಮ್ಮೆ']) {
+    assert.equal(parseCommand(t), 'repeat', t);
+  }
+  for (const t of ['type', 'टाइप करें', 'टाइप करे', 'type kare', 'मैं टाइप करूंगा', 'लिख दो', 'ಟೈಪ್ ಮಾಡಿ']) {
+    assert.equal(parseCommand(t), 'type', t);
+  }
+  for (const t of ['skip', 'next question', 'छोड़ दो', 'छोड़ दे', 'chod de', 'आगे बढ़ो', 'ಬಿಡಿ', 'ಮುಂದಿನ ಪ್ರಶ್ನೆ']) {
+    assert.equal(parseCommand(t), 'skip', t);
+  }
+  // real answers are never taken for commands
+  for (const t of ['ರಾಮಪ್ಪ ಗೌಡ', 'दो', 'नहीं', 'ಹೌದು', 'Gandhi Road next to temple', 'ಮುಂದೆ ಇರುವ ಮನೆ ಹತ್ತಿರ', '9845012345', '']) {
+    assert.equal(parseCommand(t), null, t);
+  }
 });

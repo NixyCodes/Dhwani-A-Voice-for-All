@@ -21,6 +21,7 @@ export class Voice {
     this.recognition = null;
     this.pending = new Set(); // resolvers to release when stop() is called
     this.ctx = null;
+    this.generation = 0; // bumped by stop(), so a stopped listen never restarts
     if (canSpeak) {
       speechSynthesis.getVoices();
       speechSynthesis.addEventListener?.('voiceschanged', () => speechSynthesis.getVoices());
@@ -52,6 +53,7 @@ export class Voice {
   }
 
   stop() {
+    this.generation++;
     if (this.audio) {
       this.audio.pause();
       this.audio = null;
@@ -132,37 +134,107 @@ export class Voice {
 
   // Listen for one answer. Resolves { alternatives: [{ transcript, confidence }] },
   // { error }, or { cancelled }.
-  listen({ onInterim } = {}) {
-    if (!canListen) return Promise.resolve({ error: 'unsupported' });
+  //
+  // Made to miss as little speech as possible:
+  // - the beep plays only once the microphone is really open, so the first
+  //   words after the beep are never cut off;
+  // - on desktop it keeps listening through short pauses (people pause between
+  //   digits) and stops after a silence, instead of on the first pause;
+  // - if the recogniser stops before it has a final result, the last words it
+  //   did hear are used (marked low confidence) instead of being thrown away;
+  // - if nothing at all was heard, it quietly listens once more before giving up.
+  async listen({ onInterim, beep = true, pause = 1400 } = {}) {
+    if (!canListen) return { error: 'unsupported' };
+    const generation = this.generation;
+    let r = await this.listenOnce({ onInterim, beep, pause });
+    if (r.error === 'no-speech' && generation === this.generation) r = await this.listenOnce({ onInterim, beep: false, pause });
+    return r;
+  }
+
+  listenOnce({ onInterim, beep, pause }) {
     return this.track((done) => {
       const rec = new Recognition();
       this.recognition = rec;
       rec.lang = RECOGNITION_LANG[this.lang];
       rec.interimResults = true;
-      rec.maxAlternatives = 3;
-      rec.continuous = false;
-      let finalResult = null;
+      rec.maxAlternatives = 5;
+      rec.continuous = CONTINUOUS;
+
+      const finals = []; // one entry per finished phrase: its alternatives
+      let interim = '';
+      let heardAnything = false;
+      let silence = null;
+      let finished = false;
+      const finish = (value) => {
+        if (finished) return;
+        finished = true;
+        clearTimeout(silence);
+        clearTimeout(waitForSpeech);
+        clearTimeout(cap);
+        clearTimeout(beepFallback);
+        if (this.recognition === rec) this.recognition = null;
+        done(value);
+      };
+      const stopSoon = (ms) => {
+        clearTimeout(silence);
+        silence = setTimeout(() => { try { rec.stop(); } catch { /* ended */ } }, ms);
+      };
+      // nobody spoke at all: give up after 8 s; any answer: at most 20 s
+      const waitForSpeech = setTimeout(() => { if (!heardAnything) try { rec.stop(); } catch { /* ended */ } }, 8000);
+      const cap = setTimeout(() => { try { rec.stop(); } catch { /* ended */ } }, 20000);
+
+      // beep when the microphone is open (or after 700 ms if the browser never says)
+      let beeped = !beep;
+      const beepOnce = () => { if (!beeped) { beeped = true; this.beep(); } };
+      const beepFallback = setTimeout(beepOnce, 700);
+      rec.onaudiostart = () => { clearTimeout(beepFallback); beepOnce(); };
       rec.onresult = (event) => {
-        const result = event.results[event.results.length - 1];
-        if (result.isFinal) {
-          finalResult = [...result].map((a) => ({ transcript: a.transcript.trim(), confidence: a.confidence }));
-        } else {
-          onInterim?.(result[0].transcript);
+        heardAnything = true;
+        interim = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const result = event.results[i];
+          if (result.isFinal) {
+            finals[i] = [...result].map((a) => ({ transcript: a.transcript.trim(), confidence: a.confidence }));
+          } else {
+            interim += result[0].transcript;
+          }
         }
+        const sofar = [...finals.filter(Boolean).map((f) => f[0].transcript), interim].join(' ').trim();
+        if (sofar) onInterim?.(sofar);
+        if (CONTINUOUS) stopSoon(pause);
       };
       rec.onerror = (event) => {
-        if (this.recognition === rec) this.recognition = null;
-        done({ error: event.error });
+        if (event.error === 'no-speech' || event.error === 'aborted') return; // onend decides
+        finish({ error: event.error });
       };
       rec.onend = () => {
-        if (this.recognition === rec) this.recognition = null;
-        done(finalResult?.length ? { alternatives: finalResult } : { error: 'no-speech' });
+        const parts = finals.filter(Boolean);
+        if (parts.length) return finish({ alternatives: joinAlternatives(parts, interim) });
+        if (interim.trim()) return finish({ alternatives: [{ transcript: interim.trim(), confidence: 0.5 }] });
+        finish({ error: 'no-speech' });
       };
       try {
         rec.start();
       } catch {
-        done({ error: 'busy' });
+        finish({ error: 'busy' });
       }
     });
   }
+}
+
+// Android Chrome repeats results in continuous mode, so it listens per phrase there.
+const CONTINUOUS = !/Android/i.test(navigator.userAgent);
+
+// Several phrases in one answer ("98450" ... "12345"): join them, keeping the
+// recogniser's other guesses for each phrase as further alternatives.
+function joinAlternatives(parts, trailing) {
+  const most = Math.max(...parts.map((p) => p.length));
+  const out = [];
+  for (let k = 0; k < most; k++) {
+    const pieces = parts.map((p) => (p[k] || p[0]));
+    const transcript = [...pieces.map((a) => a.transcript), trailing].join(' ').replace(/\s+/g, ' ').trim();
+    const confidence = Math.min(...pieces.map((a) => a.confidence || 0));
+    if (!out.some((o) => o.transcript === transcript)) out.push({ transcript, confidence });
+  }
+  return out;
 }

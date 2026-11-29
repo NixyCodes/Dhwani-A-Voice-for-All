@@ -199,6 +199,39 @@ export const saysUnknown = (text) => {
   return UNKNOWN.some((u) => c.includes(clean(u)));
 };
 
+// ---------- spoken commands: repeat / type / skip ----------
+
+// The same three actions as the buttons under the microphone. A command only
+// counts when the whole answer is the command (plus polite words), so a name
+// or an address that merely contains such a word is never mistaken for one.
+const COMMANDS = {
+  repeat: ['repeat', 'again', 'say again', 'once more', 'one more time', 'pardon', 'come again',
+    'फिर से', 'फिर', 'दोबारा', 'दुबारा', 'एक बार और', 'एक बार फिर', 'रिपीट', 'phir se', 'fir se', 'phir', 'fir', 'dobara', 'dubara',
+    'ಮತ್ತೆ', 'ಮತ್ತೊಮ್ಮೆ', 'ಇನ್ನೊಮ್ಮೆ', 'ಇನ್ನೊಂದ್ಸಲ', 'ಇನ್ನೊಂದು ಸಲ', 'ಮತ್ತೊಂದು ಸಲ', 'ರಿಪೀಟ್', 'matte', 'innomme'],
+  type: ['type', 'typing', 'keyboard', 'write', 'type it', 'टाइप', 'टाइपिंग', 'लिख', 'लिखो', 'लिखना', 'लिखेंगे', 'लिख देंगे', 'type kare', 'likh',
+    'ಟೈಪ್', 'ಟೈಪಿಂಗ್', 'ಬರೆಯಿರಿ', 'ಬರೀತೀನಿ', 'ಬರೆಯುತ್ತೇನೆ', 'ಬರೆದು'],
+  skip: ['skip', 'next', 'pass', 'leave it', 'skip it', 'next question', 'स्किप', 'छोड', 'छोडो', 'छोडिए', 'छोडिये', 'छोडें', 'छोड़ें',
+    'आगे', 'आगे बढो', 'अगला', 'अगला सवाल', 'chhod', 'chod', 'chhod do', 'chod de', 'chod do', 'aage', 'agla',
+    'ಸ್ಕಿಪ್', 'ಬಿಡಿ', 'ಬಿಡು', 'ಬಿಟ್ಟುಬಿಡಿ', 'ಬಿಟ್ಟು ಬಿಡಿ', 'ಮುಂದೆ', 'ಮುಂದಿನದು', 'ಮುಂದಿನ ಪ್ರಶ್ನೆ', 'ಮುಂದೆ ಹೋಗಿ'],
+};
+// polite words and verb endings that may surround a command
+const COMMAND_FILLERS = new Set(['please', 'pls', 'plz', 'can', 'you', 'i', 'will', 'it', 'me', 'let', 'say', 'ask', 'the', 'question', 'that', 'this',
+  'कृपया', 'जी', 'ना', 'करो', 'करें', 'करे', 'करिए', 'करिये', 'कीजिए', 'कीजिये', 'कर', 'करूंगा', 'करूँगा', 'करूंगी', 'करूँगी', 'करना', 'दो', 'दे', 'दीजिए', 'दीजिये', 'दिजिए',
+  'बोलो', 'बोलिए', 'बोलिये', 'बोले', 'बोल', 'सुनाओ', 'सुनाइए', 'पूछो', 'पूछिए', 'इसे', 'यह', 'ये', 'मैं', 'सवाल',
+  'kijiye', 'karo', 'kare', 'karen', 'kar', 'do', 'de', 'bolo', 'bole', 'boliye', 'na', 'ji',
+  'ದಯವಿಟ್ಟು', 'ಸ್ವಲ್ಪ', 'ಹೇಳಿ', 'ಹೇಳು', 'ಕೇಳಿ', 'ಮಾಡಿ', 'ಮಾಡು', 'ಮಾಡ್ತೀನಿ', 'ಮಾಡುತ್ತೇನೆ', 'ನಾನು', 'ಇದನ್ನು', 'ಅದನ್ನು', 'ಪ್ರಶ್ನೆ', 'ರೀ']);
+const COMMAND_LOOKUP = new Map();
+for (const [cmd, phrases] of Object.entries(COMMANDS)) for (const p of phrases) COMMAND_LOOKUP.set(clean(p), cmd);
+
+export function parseCommand(text) {
+  const ts = tokens(text);
+  if (!ts.length || ts.length > 5) return null;
+  const whole = ts.join(' ');
+  if (COMMAND_LOOKUP.has(whole)) return COMMAND_LOOKUP.get(whole);
+  const core = ts.filter((t) => !COMMAND_FILLERS.has(t)).join(' ');
+  return core ? COMMAND_LOOKUP.get(core) ?? null : null;
+}
+
 // ---------- choices ----------
 
 // options: [{ value, keywords: [...], weak?: true }]. Longest matching keyword wins;

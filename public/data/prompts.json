@@ -19,7 +19,9 @@
     "month_1": "ಜನವರಿ", "month_2": "ಫೆಬ್ರವರಿ", "month_3": "ಮಾರ್ಚ್", "month_4": "ಏಪ್ರಿಲ್", "month_5": "ಮೇ", "month_6": "ಜೂನ್",
     "month_7": "ಜುಲೈ", "month_8": "ಆಗಸ್ಟ್", "month_9": "ಸೆಪ್ಟೆಂಬರ್", "month_10": "ಅಕ್ಟೋಬರ್", "month_11": "ನವೆಂಬರ್", "month_12": "ಡಿಸೆಂಬರ್",
     "yes": "ಹೌದು",
-    "no": "ಇಲ್ಲ"
+    "no": "ಇಲ್ಲ",
+    "no_speech": "ನನಗೆ ನಿಮ್ಮ ಧ್ವನಿ ಕೇಳಿಸಲಿಲ್ಲ. ಬೀಪ್ ಶಬ್ದದ ನಂತರ, ಫೋನ್ ಹತ್ತಿರ ಸ್ವಲ್ಪ ಜೋರಾಗಿ ಮಾತನಾಡಿ.",
+    "commands_hint": "ಯಾವಾಗ ಬೇಕಾದರೂ, ಮತ್ತೆ, ಟೈಪ್, ಅಥವಾ ಬಿಡಿ, ಎಂದು ಹೇಳಬಹುದು."
   },
   "hi": {
     "welcome": "नमस्ते। मतदाता फ़ॉर्म भरने में मैं आपकी मदद करूँगी। मैं एक-एक करके सवाल पूछूँगी। बीप की आवाज़ के बाद अपना जवाब बोलिए।",
@@ -41,7 +43,9 @@
     "month_1": "जनवरी", "month_2": "फ़रवरी", "month_3": "मार्च", "month_4": "अप्रैल", "month_5": "मई", "month_6": "जून",
     "month_7": "जुलाई", "month_8": "अगस्त", "month_9": "सितंबर", "month_10": "अक्टूबर", "month_11": "नवंबर", "month_12": "दिसंबर",
     "yes": "हाँ",
-    "no": "नहीं"
+    "no": "नहीं",
+    "no_speech": "मुझे आपकी आवाज़ सुनाई नहीं दी। बीप के बाद, फ़ोन के पास थोड़ा ज़ोर से बोलिए।",
+    "commands_hint": "आप कभी भी, फिर से, टाइप, या छोड़ दो, बोल सकते हैं।"
   },
   "en": {
     "welcome": "Namaste. I will help you fill the voter application form. I will ask one question at a time. Please answer after the beep.",
@@ -63,6 +67,8 @@
     "month_1": "January", "month_2": "February", "month_3": "March", "month_4": "April", "month_5": "May", "month_6": "June",
     "month_7": "July", "month_8": "August", "month_9": "September", "month_10": "October", "month_11": "November", "month_12": "December",
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "no_speech": "I couldn't hear you. After the beep, please speak a little louder, close to the phone.",
+    "commands_hint": "At any time, you can say repeat, type, or skip."
   }
 }

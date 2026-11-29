@@ -36,6 +36,28 @@ Without Docker: `cd public && python -m http.server 3000`, then open http://loca
    After 3 failures, or on "ಗೊತ್ತಿಲ್ಲ / don't know", the field is left for the helper and marked.
 5. Hands the device to the helper, who reviews and prints the form.
 
+At any point the voter can say the three button actions instead of tapping them:
+
+| Action | Kannada | Hindi | English |
+|---|---|---|---|
+| Ask again | ಮತ್ತೆ ಹೇಳಿ, ಇನ್ನೊಮ್ಮೆ | फिर से बोलो, दोबारा | repeat, again |
+| Type the answer | ಟೈಪ್ ಮಾಡಿ | टाइप करें, लिख दो | type |
+| Skip the question | ಬಿಡಿ, ಮುಂದಿನ ಪ್ರಶ್ನೆ | छोड़ दो, आगे बढ़ो | skip, next |
+
+A command only counts when it is the whole reply, so a name or address that contains one of
+these words is still taken as an answer.
+
+### Hearing quieter or hesitant voices
+
+- The beep plays only once the microphone is actually open, so the first words are not cut off.
+- On computers the app keeps listening through short pauses (longer pauses for numbers said
+  digit by digit) and stops after a silence. Android listens one phrase at a time, because
+  Chrome there repeats results otherwise.
+- If the recogniser stops before it is sure, the words it heard are still used, and the answer
+  is flagged for the helper.
+- If nothing was heard, the app listens once more without interrupting. Only then does it ask
+  the voter to speak louder and closer to the phone.
+
 ## Built for the risks of speech recognition on official forms
 
 | Risk | What the app does |
