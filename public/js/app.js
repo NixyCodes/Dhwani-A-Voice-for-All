@@ -387,9 +387,9 @@ function renderHome() {
   if (!window.isSecureContext) notices.push('The microphone only works on https:// or http://localhost.');
   view().replaceChildren(
     el('section', { class: 'home' },
-      el('p', { class: 'kicker' }, 'Form 6 — new voter registration, Karnataka'),
-      el('h1', {}, 'Fill in the voter form by speaking'),
-      el('p', { class: 'lead' }, 'The app reads each question aloud, listens to the answer and reads it back. When every answer is confirmed, a helper prints the official form for the voter to sign.'),
+      el('p', { class: 'kicker' }, 'Available now: Form 6 — new voter registration (Karnataka)'),
+      el('h1', {}, 'Fill government forms by speaking'),
+      el('p', { class: 'lead' }, 'Dhwani reads each question aloud, listens to the answer and reads it back. When every answer is confirmed, a helper prints the official form for the applicant to sign.'),
       ...notices.map((n) => el('p', { class: 'notice', role: 'status' }, icon('alert', 18), el('span', {}, n))),
       el('h2', { class: 'pick', id: 'pick' }, 'ಭಾಷೆ ಆರಿಸಿ · भाषा चुनें · Choose language'),
       el('div', { class: 'langs', role: 'group', 'aria-labelledby': 'pick' },
