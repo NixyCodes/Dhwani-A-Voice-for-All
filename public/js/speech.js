@@ -1,6 +1,9 @@
 // Everything the app says and hears.
 // - Fixed prompts are pre-recorded MP3 files (public/audio/<lang>/<id>.mp3).
-// - Answers are heard with the browser's built-in speech recognition (no key).
+// - Answers are recorded in the page and turned into text by /api/transcribe
+//   (Sarvam AI, with Microsoft Azure as backup). This works in every modern
+//   browser. If that service cannot be reached, the browser's built-in speech
+//   recognition is used instead where the browser has one (Chrome, Edge).
 // - Answers are read back with the browser's speech voices. If the device has no
 //   voice for the chosen language, a Hindi or English voice reads a transliteration.
 
@@ -10,9 +13,14 @@ const RECOGNITION_LANG = { kn: 'kn-IN', hi: 'hi-IN', en: 'en-IN' };
 const VOICE_PREFERENCE = { kn: ['kn', 'hi', 'en-IN', 'en'], hi: ['hi', 'en-IN', 'en'], en: ['en-IN', 'en'] };
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const AudioCtx = window.AudioContext || window.webkitAudioContext;
+const canRecord = Boolean(navigator.mediaDevices?.getUserMedia && AudioCtx);
 
-export const canListen = Boolean(Recognition);
+export const canListen = canRecord || Boolean(Recognition);
 export const canSpeak = 'speechSynthesis' in window;
+
+// false once /api/transcribe turns out not to exist (e.g. the static Docker build)
+let serverAvailable = canRecord;
 
 export class Voice {
   constructor() {
@@ -34,10 +42,7 @@ export class Voice {
 
   // Call from a click handler once, so browsers allow audio afterwards.
   unlock() {
-    if (!this.ctx) {
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      if (Ctx) this.ctx = new Ctx();
-    }
+    if (!this.ctx && AudioCtx) this.ctx = new AudioCtx();
     this.ctx?.resume?.();
   }
 
@@ -63,6 +68,8 @@ export class Voice {
       try { this.recognition.abort(); } catch { /* already stopped */ }
       this.recognition = null;
     }
+    this.cancelRecording?.();
+    this.cancelRecording = null;
     for (const done of [...this.pending]) done({ cancelled: true });
   }
 
@@ -146,9 +153,134 @@ export class Voice {
   async listen({ onInterim, beep = true, pause = 1400 } = {}) {
     if (!canListen) return { error: 'unsupported' };
     const generation = this.generation;
-    let r = await this.listenOnce({ onInterim, beep, pause });
-    if (r.error === 'no-speech' && generation === this.generation) r = await this.listenOnce({ onInterim, beep: false, pause });
+    const once = serverAvailable ? this.recordOnce.bind(this) : this.listenOnce.bind(this);
+    let r = await once({ onInterim, beep, pause });
+    if (r.error === 'no-speech' && generation === this.generation) r = await once({ onInterim, beep: false, pause });
     return r;
+  }
+
+  // ---- server recognition: record here, send to /api/transcribe
+
+  async openMic() {
+    if (this.stream?.getAudioTracks().some((t) => t.readyState === 'live')) return this.stream;
+    this.stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
+    return this.stream;
+  }
+
+  // Turn the microphone off (when leaving the form), so the browser's
+  // "recording" indicator does not stay on.
+  releaseMic() {
+    this.stream?.getTracks().forEach((t) => t.stop());
+    this.stream = null;
+  }
+
+  // Same behaviour as listenOnce: beep once the microphone is open, keep
+  // listening through short pauses, stop after `pause` ms of silence, give up
+  // after 8 s of nothing, never record more than 20 s.
+  recordOnce({ onInterim, beep, pause }) {
+    const generation = this.generation;
+    return this.track(async (done) => {
+      let stream;
+      try {
+        this.unlock();
+        stream = await this.openMic();
+        await this.ctx.resume?.();
+      } catch (err) {
+        const blocked = err?.name === 'NotAllowedError' || err?.name === 'SecurityError';
+        return done({ error: blocked ? 'not-allowed' : 'audio-capture' });
+      }
+      if (generation !== this.generation) return;
+      if (beep) await this.beep();
+      if (generation !== this.generation) return;
+
+      const ctx = this.ctx;
+      const rate = ctx.sampleRate;
+      const SIZE = 4096;
+      const chunkMs = (SIZE / rate) * 1000;
+      const source = ctx.createMediaStreamSource(stream);
+      const node = ctx.createScriptProcessor(SIZE, 1, 1);
+      const mute = ctx.createGain();
+      mute.gain.value = 0; // the node must reach the speakers to run; keep it silent
+
+      const chunks = [];
+      let elapsed = 0;
+      let noise = -1; // running estimate of background level
+      let voicedMs = 0;
+      let firstVoice = -1;
+      let lastVoice = -1;
+      let lastVoiceAt = 0;
+      let finished = false;
+      const ctrl = new AbortController();
+
+      const disconnect = () => {
+        node.onaudioprocess = null;
+        try { source.disconnect(); node.disconnect(); mute.disconnect(); } catch { /* already */ }
+      };
+      this.cancelRecording = () => { finished = true; disconnect(); ctrl.abort(); };
+
+      const finish = async () => {
+        if (finished) return;
+        finished = true;
+        disconnect();
+        if (voicedMs < 200) return done({ error: 'no-speech' });
+        // keep a little audio around the speech so first and last sounds are not clipped
+        const from = Math.max(0, firstVoice - Math.ceil(400 / chunkMs));
+        const to = Math.min(chunks.length, lastVoice + 1 + Math.ceil(400 / chunkMs));
+        const wav = encodeWav(downsample(chunks.slice(from, to), rate, 16000), 16000);
+        onInterim?.('…');
+        done(await this.transcribe(wav, ctrl.signal));
+      };
+
+      node.onaudioprocess = (event) => {
+        if (finished) return;
+        const data = new Float32Array(event.inputBuffer.getChannelData(0));
+        chunks.push(data);
+        elapsed += chunkMs;
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
+        const level = Math.sqrt(sum / data.length);
+        if (noise < 0) noise = level;
+        const threshold = Math.max(0.012, noise * 2.5);
+        if (level > threshold) {
+          voicedMs += chunkMs;
+          if (firstVoice < 0) firstVoice = chunks.length - 1;
+          lastVoice = chunks.length - 1;
+          lastVoiceAt = elapsed;
+        } else if (firstVoice < 0 || elapsed - lastVoiceAt > 500) {
+          noise = noise * 0.9 + level * 0.1;
+        }
+        const heard = voicedMs >= 200;
+        if ((!heard && elapsed > 8000) || (heard && elapsed - lastVoiceAt > pause) || elapsed > 20000) finish();
+      };
+      source.connect(node);
+      node.connect(mute).connect(ctx.destination);
+    });
+  }
+
+  async transcribe(wav, signal) {
+    let reply = null;
+    try {
+      const r = await fetch(`api/transcribe?lang=${this.lang}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'audio/wav' },
+        body: wav,
+        signal: anySignal(signal, 25000),
+      });
+      reply = r.status === 404 || r.status === 405 ? null : await r.json().catch(() => null);
+    } catch (err) {
+      if (signal.aborted) return { cancelled: true };
+    }
+    if (reply?.alternatives?.length) return { alternatives: reply.alternatives };
+    if (reply?.error === 'no-speech') return { error: 'no-speech' };
+    // The service is missing or down. Use the browser's own recognition from now
+    // on if it has one; the person is asked to say this answer once more.
+    if (Recognition) {
+      serverAvailable = false;
+      return { error: 'retry' };
+    }
+    return { error: 'network' };
   }
 
   listenOnce({ onInterim, beep, pause }) {
@@ -220,6 +352,58 @@ export class Voice {
       }
     });
   }
+}
+
+// Aborts when `signal` does or after `ms`, whichever comes first.
+function anySignal(signal, ms) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  signal.addEventListener('abort', () => { clearTimeout(timer); ctrl.abort(); }, { once: true });
+  return ctrl.signal;
+}
+
+// Join recorded chunks and resample them (simple averaging) to `to` Hz.
+function downsample(chunks, from, to) {
+  const length = chunks.reduce((n, c) => n + c.length, 0);
+  const input = new Float32Array(length);
+  let offset = 0;
+  for (const c of chunks) { input.set(c, offset); offset += c.length; }
+  if (from === to) return input;
+  const ratio = from / to;
+  const out = new Float32Array(Math.floor(length / ratio));
+  for (let i = 0; i < out.length; i++) {
+    const start = Math.floor(i * ratio);
+    const end = Math.min(length, Math.floor((i + 1) * ratio));
+    let sum = 0;
+    for (let j = start; j < end; j++) sum += input[j];
+    out[i] = sum / Math.max(1, end - start);
+  }
+  return out;
+}
+
+// 16-bit mono PCM WAV, the format both speech services accept.
+function encodeWav(samples, rate) {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const v = new DataView(buffer);
+  const text = (at, s) => { for (let i = 0; i < s.length; i++) v.setUint8(at + i, s.charCodeAt(i)); };
+  text(0, 'RIFF');
+  v.setUint32(4, 36 + samples.length * 2, true);
+  text(8, 'WAVE');
+  text(12, 'fmt ');
+  v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); // PCM
+  v.setUint16(22, 1, true); // mono
+  v.setUint32(24, rate, true);
+  v.setUint32(28, rate * 2, true);
+  v.setUint16(32, 2, true);
+  v.setUint16(34, 16, true);
+  text(36, 'data');
+  v.setUint32(40, samples.length * 2, true);
+  for (let i = 0; i < samples.length; i++) {
+    const s = Math.max(-1, Math.min(1, samples[i]));
+    v.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+  }
+  return new Blob([buffer], { type: 'audio/wav' });
 }
 
 // Android Chrome repeats results in continuous mode, so it listens per phrase there.

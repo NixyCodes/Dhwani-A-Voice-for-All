@@ -20,12 +20,24 @@ docker compose up --build
 
 Then open **http://localhost:3000** in **Chrome or Edge** and allow the microphone.
 
-- No API keys and no `.env` file are needed. `.env.example` is only there for the checklist.
+- The Docker build serves static files only, so it uses the browser's built-in speech
+  recognition (Chrome, Edge). For Sarvam / Azure recognition in every browser, run it on
+  Vercel or with `vercel dev` (see below).
 - The microphone works only on `http://localhost` or `https://`. Opening the app by
   LAN IP over plain http blocks the microphone; the app then falls back to tap and type.
-- Firefox and Safari have no built-in speech recognition, so answers there are tapped or typed.
 
 Without Docker: `cd public && python -m http.server 3000`, then open http://localhost:3000.
+
+### Speech recognition keys (Vercel)
+
+Answers are turned into text by `api/transcribe.js`, a Vercel serverless function.
+It tries **Sarvam AI** first and **Microsoft Azure Speech** only if Sarvam fails or takes
+more than 8 seconds. Copy `.env.example` to `.env` and fill in the keys for `vercel dev`, and add
+the same variables in the Vercel project settings for the live site. Keys stay on the
+server and never reach the browser.
+
+If the function is missing or both services are down, the app switches to the browser's
+built-in recognition (Chrome, Edge), and otherwise to tap and type.
 
 ## What a voter does
 
@@ -67,7 +79,7 @@ these words is still taken as an answer.
 | A wrong ID number | Mobile numbers (10 digits, starting 6–9), PIN codes and Aadhaar numbers (Verhoeff checksum) are checked before the read-back. |
 | Logically impossible answers | Impossible dates, applicants under 17, PIN codes outside Karnataka, and "living here since" a year before birth are all flagged. |
 | A device with no Kannada voice | Questions are pre-recorded MP3s, so they always play. To read back free text such as names, the app uses a Kannada voice if the device has one, otherwise a Hindi voice reading the name converted to Devanagari, otherwise it flags the field for the helper. |
-| Privacy | A spoken consent step comes first. Answers stay in the browser tab only (`sessionStorage`). There is no server-side storage, and closing the tab erases everything. |
+| Privacy | A spoken consent step comes first. Each spoken answer is sent to Sarvam AI (or Azure as backup) only to be turned into text; Dhwani's server passes the audio through and keeps nothing. Answers stay in the browser tab only (`sessionStorage`), and closing the tab erases everything. |
 | Legal validity | The app never signs and never submits. The voter signs or puts a thumb impression on the printed form and submits it to the BLO/ERO as usual. |
 
 ## How the printed form is made
@@ -128,7 +140,8 @@ There is no app code to change. You need three things:
 ```
 public/                 the whole app (served as static files)
   js/app.js             voice flow, helper desk, review screen
-  js/speech.js          clips, speech recognition, read-back voices
+  js/speech.js          clips, recording + speech recognition, read-back voices
+api/transcribe.js       speech-to-text: Sarvam AI first, Azure as backup (Vercel function)
   js/parse.js           numbers, dates, yes/no, choices, Aadhaar checksum
   js/script.js          akshara splitting, Kannada <-> Devanagari, transliteration
   js/render.js          draws answers onto the official form pages
@@ -140,9 +153,9 @@ tests/                  node --test tests/parse.test.mjs
 
 ## Dependencies and what happens if they change
 
-- **Speech recognition**: the browser's Web Speech API, which is free and needs no key. If it becomes unavailable, the flow still works by tapping and typing. The next step is to swap in Bhashini (Government of India, free) or self-hosted AI4Bharat IndicConformer models.
+- **Speech recognition**: Sarvam AI (`saarika:v2.5`, change with `SARVAM_STT_MODEL`), with Microsoft Azure Speech as backup, both paid per minute of audio. Only the speech itself is sent: silence before and after it is trimmed in the browser. If both are unavailable, the browser's Web Speech API (free, Chrome/Edge) is used, and otherwise the flow works by tapping and typing.
 - **Question audio**: MP3 files that ship with the app. They were generated once with edge-tts and can be re-recorded by a person or regenerated with Bhashini or AI4Bharat text-to-speech. No voice service is called at runtime.
-- **Hosting**: one nginx container serving static files.
+- **Hosting**: Vercel (static files plus one function), or one nginx container serving static files without the function.
 
 ## Tests
 

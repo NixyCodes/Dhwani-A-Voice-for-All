@@ -1,5 +1,6 @@
-# Dhwani is a static web app: the browser does the speech work, so the
-# container only has to serve files. No build step, no secrets.
+# Static build of Dhwani. Speech recognition here is the browser's own (Chrome,
+# Edge); the Sarvam/Azure function in api/ runs on Vercel only.
+# No build step, no secrets.
 FROM nginx:1.27-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf

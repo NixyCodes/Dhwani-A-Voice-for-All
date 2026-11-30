@@ -415,7 +415,7 @@ function header() {
 
 function renderHome() {
   const notices = [];
-  if (!canListen) notices.push('This browser has no speech recognition. Use Chrome or Edge for voice; you can still tap and type answers.');
+  if (!canListen) notices.push('This browser cannot use the microphone. Please update it, or tap and type the answers.');
   if (!window.isSecureContext) notices.push('The microphone only works on https:// or http://localhost.');
   view().replaceChildren(
     el('section', { class: 'home' },
@@ -437,7 +437,7 @@ function renderHome() {
         el('li', {}, 'Say your answer out loud.'),
         el('li', {}, 'The app repeats what it heard. Say yes if it is right, no if it is wrong.'),
         el('li', {}, 'Give the phone to the helper. They check the marked answers and print the form.')),
-      el('p', { class: 'privacy' }, icon('lock', 16), el('span', {}, 'Answers stay in this browser tab. Nothing is sent to a server, and closing the tab erases them.'))));
+      el('p', { class: 'privacy' }, icon('lock', 16), el('span', {}, 'Each spoken answer is sent to Sarvam AI (or Microsoft Azure if Sarvam is down) only to turn it into text; Dhwani does not keep the recording. The answers stay in this browser tab, and closing the tab erases them.'))));
 }
 
 function renderFillView() {
@@ -773,6 +773,7 @@ function route() {
   if (S.flowRunning) emit({ type: 'abort' });
   voice.stop();
   const [, page, arg] = location.hash.split('/');
+  if (page !== 'fill') voice.releaseMic();
   document.body.dataset.page = page || 'home';
   if (page === 'fill' && LANGS.some((l) => l.code === arg)) runFlow(arg);
   else if (page === 'done') renderDone(arg);

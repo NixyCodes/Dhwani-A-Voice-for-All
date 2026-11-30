@@ -1,0 +1,28 @@
+# Read each line aloud and save the recording with the name on the left
+# (for example kn_01.m4a). Any phone voice recorder format is fine.
+# Put the recordings in tools/stt-test/clips/
+# If a second person records too, add their initial: kn_01_a.m4a, kn_01_b.m4a
+
+kn_01 | ನನ್ನ ಹೆಸರು ಲಕ್ಷ್ಮಿ ನಾರಾಯಣ ಗೌಡ
+kn_02 | ನನ್ನ ತಂದೆಯ ಹೆಸರು ರಾಮಣ್ಣ ಗೌಡ
+kn_03 | ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ ಹದಿನೈದು ಆಗಸ್ಟ್ ಎರಡು ಸಾವಿರದ ಐದು
+kn_04 | ಮನೆ ಸಂಖ್ಯೆ ಇಪ್ಪತ್ತಮೂರು, ಗಾಂಧಿ ನಗರ, ಮಂಡ್ಯ
+kn_05 | ನನ್ನ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಒಂಬತ್ತು ಎಂಟು ಏಳು ಆರು ಐದು ನಾಲ್ಕು ಮೂರು ಎರಡು ಒಂದು ಸೊನ್ನೆ
+kn_06 | ನನ್ನ ಜಿಲ್ಲೆ ಮೈಸೂರು
+kn_07 | ಹೌದು
+
+hi_01 | मेरा नाम सुनीता देवी शर्मा है
+hi_02 | मेरे पिता का नाम रमेश कुमार शर्मा है
+hi_03 | मेरी जन्म तिथि पंद्रह अगस्त दो हज़ार पाँच है
+hi_04 | मकान नंबर तेईस, गांधी नगर, जयपुर
+hi_05 | मेरा मोबाइल नंबर नौ आठ सात छह पाँच चार तीन दो एक शून्य है
+hi_06 | मेरा ज़िला लखनऊ है
+hi_07 | हाँ
+
+en_01 | My name is Priya Venkatesh Rao
+en_02 | My father's name is Venkatesh Rao
+en_03 | My date of birth is fifteenth August two thousand five
+en_04 | House number twenty three, Gandhi Nagar, Hubballi
+en_05 | My mobile number is nine eight seven six five four three two one zero
+en_06 | My district is Dharwad
+en_07 | Yes
