@@ -247,6 +247,9 @@ main { max-width: 1180px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s7)
 .print-opts .notice { margin: 0; }
 .opt-note { margin: 0; font-size: .9rem; }
 .opt-note:empty { display: none; }
+.review-actions { display: flex; gap: var(--s2); align-items: center; flex-wrap: wrap; }
+.share-status { font-size: .9rem; flex-basis: 100%; text-align: right; }
+.share-status:empty { display: none; }
 .review-head h1 { margin: var(--s2) 0 var(--s1); }
 .review-head p { margin: 0; }
 .back { display: inline-flex; align-items: center; gap: var(--s1); color: var(--ink-2); font-weight: 600; text-decoration: none; min-height: 32px; border-radius: var(--r-sm); }

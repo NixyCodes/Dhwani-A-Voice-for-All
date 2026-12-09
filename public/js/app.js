@@ -4,6 +4,7 @@ import {
 } from './parse.js';
 import { icon } from './icons.js';
 import { renderForm } from './render.js';
+import { makeFormPdf, shareOrDownload } from './share.js';
 import { toLatinBlock } from './script.js';
 import * as store from './store.js';
 
@@ -330,8 +331,16 @@ async function askField(field) {
 
 let micBlocked = false;
 
+// Ask the service worker to keep this language's audio and form pages on the
+// phone, so the next form opens even without a signal. Skipped in data-saver mode.
+function keepOffline(lang) {
+  if (!('serviceWorker' in navigator) || navigator.connection?.saveData) return;
+  navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'warm', lang })).catch(() => {});
+}
+
 async function runFlow(langCode) {
   voice.setLang(langCode);
+  keepOffline(langCode);
   const app = store.newApplication(FORM_ID, langCode);
   const flowId = ++S.flowId;
   S.flowRunning = true;
@@ -650,6 +659,43 @@ function printOptions(app, onChange) {
   return el('div', { class: 'print-opts' }, el('div', { class: 'row' }, formSwitch, scriptSwitch), scriptNote, oldNote);
 }
 
+// Share the filled form as a PDF (WhatsApp, Drive, a print shop), or download
+// it where the device cannot share files.
+function shareButton(app, pages) {
+  const label = el('span', {}, 'Share PDF');
+  const status = el('span', { class: 'share-status muted', role: 'status' });
+  let ready = null; // a PDF built on a slow phone, waiting for one more tap
+  const btn = el('button', {
+    class: 'btn primary lg',
+    type: 'button',
+    onclick: async () => {
+      if (btn.disabled) return;
+      btn.disabled = true;
+      try {
+        let pdf = ready;
+        if (!pdf) {
+          label.textContent = 'Preparing…';
+          const ed = S.schema.editions[app.formLang] || S.schema.editions.en;
+          pdf = await makeFormPdf(pages, ed.page);
+        }
+        const fullName = [app.answers.name, app.answers.surname].filter(Boolean).join(' ');
+        const slug = toLatinBlock(fullName).replace(/[^A-Z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'voter';
+        const result = await shareOrDownload(pdf, `Form6-${slug}.pdf`, 'Form 6');
+        ready = result === 'needs-tap' ? pdf : null;
+        label.textContent = result === 'needs-tap' ? 'Ready: tap to share' : 'Share PDF';
+        status.textContent = { shared: 'Shared', downloaded: 'PDF saved to downloads', 'needs-tap': 'PDF ready. Tap again to share.' }[result] || '';
+      } catch (err) {
+        console.error('share failed', err);
+        label.textContent = 'Share PDF';
+        status.textContent = 'Could not make the PDF. Use Print instead.';
+      } finally {
+        btn.disabled = false;
+      }
+    },
+  }, icon('share', 20), label);
+  return [btn, status];
+}
+
 // A destructive action asks for a second tap instead of a blocking dialog.
 function confirmButton(label, confirmLabel, action, iconName) {
   let timer = null;
@@ -755,7 +801,9 @@ function renderReview(id) {
           el('a', { class: 'back', href: '#/helper' }, icon('back', 18), 'Helper desk'),
           el('h1', {}, 'Check and print'),
           el('p', { class: 'muted' }, 'Highlighted answers need a look. Every edit updates the form preview.')),
-        el('button', { class: 'btn primary lg', type: 'button', onclick: () => window.print() }, icon('printer', 20), 'Print / Save as PDF')),
+        el('div', { class: 'review-actions' },
+          shareButton(app, pages),
+          el('button', { class: 'btn lg', type: 'button', onclick: () => window.print() }, icon('printer', 20), 'Print'))),
       printOptions(app, redraw),
       el('div', { class: 'checklist' },
         el('strong', {}, 'Before submitting to the BLO / ERO'),
@@ -792,6 +840,10 @@ async function start() {
   S.prompts = prompts;
   window.addEventListener('hashchange', route);
   route();
+  // Installable app and offline loading (https or localhost only).
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js').catch((err) => console.warn('service worker not registered', err));
+  }
 }
 
 start();

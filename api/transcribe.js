@@ -6,6 +6,8 @@
 // Replies { alternatives: [{ transcript, confidence }], provider } or
 // { error: 'no-speech' | 'bad-request' | 'unavailable' }.
 
+const { createHash } = require('node:crypto');
+
 const LANGS = { kn: 'kn-IN', hi: 'hi-IN', en: 'en-IN' };
 const MAX_BYTES = 2 * 1024 * 1024; // ~60 s of 16 kHz audio; answers are far shorter
 const TIMEOUT_MS = 8000;
@@ -19,6 +21,10 @@ module.exports = async function handler(req, res) {
 
   const lang = LANGS[new URL(req.url, 'http://x').searchParams.get('lang')];
   if (!lang) return send(res, 400, { error: 'bad-request' });
+
+  // Kill switch: the app then uses the browser's own recognition.
+  if (process.env.STT_DISABLED === '1') return send(res, 503, { error: 'unavailable' });
+  if (!(await withinLimits(req))) return send(res, 429, { error: 'rate-limited' });
 
   let audio;
   try {
@@ -90,6 +96,59 @@ async function azure(audio, lang) {
   }
   if (!out.length && data.DisplayText) out.push({ transcript: data.DisplayText.trim(), confidence: 0 });
   return out;
+}
+
+// ---- rate limit
+// Counts requests per visitor (per minute and per day) and for the whole site
+// (per day) in Upstash Redis, so a script cannot drain the speech credits.
+// Without Redis configured, or if Redis is down, requests are let through:
+// the spending caps in the Sarvam and Azure dashboards are the last backstop.
+const LIMITS = {
+  minute: Number(process.env.RATE_PER_MINUTE) || 20,
+  day: Number(process.env.RATE_PER_DAY) || 300,
+  global: Number(process.env.RATE_GLOBAL_PER_DAY) || 5000,
+};
+
+async function withinLimits(req) {
+  const url = process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token = process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
+  if (!url || !token) return true;
+
+  // Vercel sets these headers itself, so a client cannot fake its address.
+  const ip = req.headers['x-real-ip'] || String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'unknown';
+  // Only a hash of the address is stored, and every key expires.
+  const who = createHash('sha256').update(`dhwani:${ip}`).digest('hex').slice(0, 24);
+  const now = Date.now();
+  const minute = Math.floor(now / 60000);
+  const day = Math.floor(now / 86400000);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 2000);
+  // Adds one to each counter; true if all are still within their limits.
+  const count = async (keys) => {
+    const commands = keys.flatMap(([key, ttl]) => [['INCR', key], ['EXPIRE', key, ttl, 'NX']]);
+    const r = await fetch(`${url.replace(/\/$/, '')}/pipeline`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(commands),
+      signal: ctrl.signal,
+    });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const results = await r.json();
+    return keys.every(([, , limit], i) => Number(results[i * 2]?.result) <= limit);
+  };
+  try {
+    const visitorOk = await count([
+      [`rl:m:${who}:${minute}`, 60, LIMITS.minute],
+      [`rl:d:${who}:${day}`, 86400, LIMITS.day],
+    ]);
+    // A visitor already over their limit does not use up the site-wide budget.
+    return visitorOk && (await count([[`rl:g:${day}`, 86400, LIMITS.global]]));
+  } catch (err) {
+    console.error('rate limit check failed, allowing request:', err.message);
+    return true;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fetchWithTimeout(url, options) {
