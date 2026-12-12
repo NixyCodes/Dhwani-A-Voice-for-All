@@ -1,0 +1,267 @@
+{
+  "id": "gruhalakshmi",
+  "title": { "kn": "ಗೃಹಲಕ್ಷ್ಮಿ ಯೋಜನೆಯ ಅರ್ಜಿ", "hi": "गृहलक्ष्मी योजना का आवेदन", "en": "Gruha Lakshmi scheme application" },
+  "short": "Gruha Lakshmi",
+  "fileName": "GruhaLakshmi",
+  "audioPrefix": "gl_",
+  "applicantName": ["head_name"],
+  "scriptNote": "The Kannada form is usually filled in Kannada.",
+  "state": { "name": "ಕರ್ನಾಟಕ", "script": "kn" },
+  "welcome": {
+    "kn": "ನಮಸ್ಕಾರ. ಗೃಹಲಕ್ಷ್ಮಿ ಯೋಜನೆಯ ಅರ್ಜಿ ತುಂಬಲು ನಾನು ಸಹಾಯ ಮಾಡುತ್ತೇನೆ. ಒಂದೊಂದೇ ಪ್ರಶ್ನೆ ಕೇಳುತ್ತೇನೆ. ಬೀಪ್ ಶಬ್ದದ ನಂತರ ಉತ್ತರಿಸಿ.",
+    "hi": "नमस्ते। मैं गृहलक्ष्मी योजना का फ़ॉर्म भरने में आपकी मदद करूँगी। मैं एक-एक करके सवाल पूछूँगी। बीप के बाद जवाब दीजिए।",
+    "en": "Namaste. I will help you fill the Gruha Lakshmi scheme application. I will ask one question at a time. Please answer after the beep."
+  },
+  "checklist": [
+    "The head of the family signs or gives a thumb impression under the self-declaration and both Aadhaar consents on page 2",
+    "The husband signs or gives a thumb impression under both Aadhaar consents, if he is alive",
+    "Attach photocopies of both Aadhaar cards and the first page of the bank passbook",
+    "Copy the IFSC code from the passbook"
+  ],
+
+  "fields": [
+    {
+      "id": "consent", "type": "yesno", "consent": true,
+      "label": { "kn": "ಒಪ್ಪಿಗೆ", "hi": "सहमति", "en": "Consent" },
+      "q": {
+        "kn": "ನೀವು ಹೇಳುವ ಮಾಹಿತಿಯನ್ನು ಗೃಹಲಕ್ಷ್ಮಿ ಅರ್ಜಿ ತುಂಬಲು ಮಾತ್ರ ಬಳಸಲಾಗುತ್ತದೆ. ಅದನ್ನು ಎಲ್ಲಿಯೂ ಉಳಿಸುವುದಿಲ್ಲ. ಮುಂದುವರಿಯಲು ನಿಮ್ಮ ಒಪ್ಪಿಗೆ ಇದೆಯೇ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपकी बताई जानकारी सिर्फ़ गृहलक्ष्मी का फ़ॉर्म भरने के लिए इस्तेमाल होगी। इसे कहीं सेव नहीं किया जाएगा। क्या आप आगे बढ़ने के लिए सहमत हैं? हाँ या नहीं बोलिए।",
+        "en": "What you say will be used only to fill the Gruha Lakshmi form. It will not be saved anywhere. Do you agree to continue? Please say yes or no."
+      }
+    },
+    {
+      "id": "head_name", "type": "text", "latinOverride": true,
+      "label": { "kn": "ಮನೆಯ ಯಜಮಾನಿಯ ಹೆಸರು", "hi": "परिवार की मुखिया का नाम", "en": "Head of the family" },
+      "q": {
+        "kn": "ಈ ಅರ್ಜಿ ಮನೆಯ ಯಜಮಾನಿಯ ಹೆಸರಿನಲ್ಲಿ ಇರುತ್ತದೆ. ಮನೆಯ ಯಜಮಾನಿಯಾದ ನಿಮ್ಮ ಪೂರ್ಣ ಹೆಸರು ಏನು?",
+        "hi": "यह आवेदन परिवार की मुखिया महिला के नाम पर होता है। परिवार की मुखिया के रूप में आपका पूरा नाम क्या है?",
+        "en": "This application is in the name of the woman who heads the family. As the head of the family, what is your full name?"
+      }
+    },
+    {
+      "id": "house_no", "type": "text", "optional": true, "clip": "q_house_no",
+      "label": { "kn": "ಮನೆ ಸಂಖ್ಯೆ", "hi": "मकान नंबर", "en": "House number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಮನೆ ಸಂಖ್ಯೆ ಏನು? ಇಲ್ಲದಿದ್ದರೆ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपका मकान नंबर क्या है? नहीं है तो नहीं बोलिए।",
+        "en": "What is your house number? If there is none, say no."
+      }
+    },
+    {
+      "id": "street", "type": "text", "optional": true, "clip": "q_street",
+      "label": { "kn": "ಬೀದಿ / ಬಡಾವಣೆ", "hi": "गली / मोहल्ला", "en": "Street / area" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಬೀದಿ ಅಥವಾ ಬಡಾವಣೆಯ ಹೆಸರು ಏನು?",
+        "hi": "आपकी गली या मोहल्ले का नाम क्या है?",
+        "en": "What is the name of your street or area?"
+      }
+    },
+    {
+      "id": "town_village", "type": "text", "places": "taluk", "clip": "q_town_village",
+      "label": { "kn": "ಊರು / ಗ್ರಾಮ", "hi": "शहर / गाँव", "en": "Town / village" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಊರು ಅಥವಾ ಗ್ರಾಮದ ಹೆಸರು ಏನು?",
+        "hi": "आपके शहर या गाँव का नाम क्या है?",
+        "en": "What is the name of your town or village?"
+      }
+    },
+    {
+      "id": "taluk", "type": "text", "places": "taluk", "allowUnknown": true, "clip": "q_taluk",
+      "label": { "kn": "ತಾಲ್ಲೂಕು", "hi": "तालुका", "en": "Taluk" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ತಾಲ್ಲೂಕು ಯಾವುದು?",
+        "hi": "आपकी तहसील या तालुका कौन सी है?",
+        "en": "Which is your taluk or tehsil?"
+      }
+    },
+    {
+      "id": "district", "type": "text", "places": "district", "clip": "q_district",
+      "label": { "kn": "ಜಿಲ್ಲೆ", "hi": "ज़िला", "en": "District" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಜಿಲ್ಲೆ ಯಾವುದು?",
+        "hi": "आपका ज़िला कौन सा है?",
+        "en": "Which is your district?"
+      }
+    },
+    {
+      "id": "pin", "type": "digits", "length": 6, "validate": "pin", "allowUnknown": true, "clip": "q_pin",
+      "label": { "kn": "ಪಿನ್ ಕೋಡ್", "hi": "पिन कोड", "en": "PIN code" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಪಿನ್ ಕೋಡ್ ಹೇಳಿ. ಆರು ಅಂಕಿಗಳು. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "अपना पिन कोड बोलिए, छह अंक। पता नहीं तो पता नहीं बोलिए।",
+        "en": "Please say your PIN code, six digits. If you don't know it, say don't know."
+      }
+    },
+    {
+      "id": "head_aadhaar", "type": "digits", "length": 12, "validate": "aadhaar", "allowUnknown": true, "clip": "q_aadhaar",
+      "label": { "kn": "ನಿಮ್ಮ ಆಧಾರ್ ಸಂಖ್ಯೆ", "hi": "आपका आधार नंबर", "en": "Your Aadhaar number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಆಧಾರ್ ಸಂಖ್ಯೆ ಹೇಳಿ. ಹನ್ನೆರಡು ಅಂಕಿಗಳನ್ನು ನಿಧಾನವಾಗಿ ಹೇಳಿ. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "अपना आधार नंबर बोलिए। बारह अंक धीरे-धीरे बोलिए। याद नहीं है तो पता नहीं बोलिए।",
+        "en": "Please say your Aadhaar number, all twelve digits slowly. If you don't know it, say don't know."
+      }
+    },
+    {
+      "id": "bank_name", "type": "text", "allowUnknown": true,
+      "label": { "kn": "ಬ್ಯಾಂಕ್ ಮತ್ತು ಶಾಖೆ", "hi": "बैंक और शाखा", "en": "Bank and branch" },
+      "q": {
+        "kn": "ಯೋಜನೆಯ ಹಣ ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆಗೆ ಬರುತ್ತದೆ. ನಿಮ್ಮ ಖಾತೆ ಯಾವ ಬ್ಯಾಂಕಿನಲ್ಲಿದೆ? ಬ್ಯಾಂಕಿನ ಹೆಸರು ಮತ್ತು ಶಾಖೆಯ ಊರು ಹೇಳಿ.",
+        "hi": "योजना का पैसा आपके बैंक खाते में आएगा। आपका खाता किस बैंक में है? बैंक का नाम और शाखा की जगह बोलिए।",
+        "en": "The scheme money is paid into your bank account. Which bank is your account in? Say the bank's name and the town of the branch."
+      }
+    },
+    {
+      "id": "account_no", "type": "digits", "minLength": 9, "maxLength": 18, "allowUnknown": true,
+      "label": { "kn": "ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ", "hi": "बैंक खाता नंबर", "en": "Bank account number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಖಾತೆ ಸಂಖ್ಯೆ ಹೇಳಿ, ಒಂದೊಂದೇ ಅಂಕಿಯಾಗಿ. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ. ಸಹಾಯಕರು ಪಾಸ್‌ಬುಕ್ ನೋಡಿ ತುಂಬುತ್ತಾರೆ.",
+        "hi": "अपना बैंक खाता नंबर बोलिए, एक-एक अंक करके। पता नहीं हो तो पता नहीं बोलिए। सहायक पासबुक देखकर भर देंगे।",
+        "en": "Say your bank account number, one digit at a time. If you don't know it, say don't know. The helper will copy it from the passbook."
+      }
+    },
+    {
+      "id": "husband_name", "type": "text", "optional": true, "latinOverride": true,
+      "label": { "kn": "ಪತಿಯ ಹೆಸರು", "hi": "पति का नाम", "en": "Husband's name" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಪತಿಯ ಹೆಸರು ಏನು? ಪತಿ ಇಲ್ಲದಿದ್ದರೆ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपके पति का नाम क्या है? अगर पति नहीं हैं तो नहीं बोलिए।",
+        "en": "What is your husband's name? If you have no husband, say no."
+      }
+    },
+    {
+      "id": "husband_aadhaar", "type": "digits", "length": 12, "validate": "aadhaar", "allowUnknown": true,
+      "when": { "field": "husband_name", "filled": true },
+      "differentFrom": "head_aadhaar",
+      "label": { "kn": "ಪತಿಯ ಆಧಾರ್ ಸಂಖ್ಯೆ", "hi": "पति का आधार नंबर", "en": "Husband's Aadhaar number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಪತಿಯ ಆಧಾರ್ ಸಂಖ್ಯೆ ಹೇಳಿ. ಹನ್ನೆರಡು ಅಂಕಿಗಳನ್ನು ನಿಧಾನವಾಗಿ ಹೇಳಿ. ಗೊತ್ತಿಲ್ಲದಿದ್ದರೆ ಗೊತ್ತಿಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "अपने पति का आधार नंबर बोलिए। बारह अंक धीरे-धीरे बोलिए। याद नहीं है तो पता नहीं बोलिए।",
+        "en": "Please say your husband's Aadhaar number, all twelve digits slowly. If you don't know it, say don't know."
+      }
+    },
+    {
+      "id": "category", "type": "choice",
+      "label": { "kn": "ವರ್ಗ", "hi": "वर्ग", "en": "Category" },
+      "q": {
+        "kn": "ನೀವು ಯಾವ ವರ್ಗಕ್ಕೆ ಸೇರಿದ್ದೀರಿ? ಪರಿಶಿಷ್ಟ ಜಾತಿ, ಪರಿಶಿಷ್ಟ ಪಂಗಡ, ಹಿಂದುಳಿದ ವರ್ಗ, ಅಥವಾ ಇತರೆ?",
+        "hi": "आप किस वर्ग से हैं? अनुसूचित जाति, अनुसूचित जनजाति, पिछड़ा वर्ग, या अन्य?",
+        "en": "Which category do you belong to? Scheduled Caste, Scheduled Tribe, Other Backward Class, or others?"
+      },
+      "options": [
+        { "value": "sc", "icon": "SC", "label": { "kn": "ಪರಿಶಿಷ್ಟ ಜಾತಿ", "hi": "अनुसूचित जाति", "en": "Scheduled Caste" },
+          "keywords": ["ಪರಿಶಿಷ್ಟ ಜಾತಿ", "ಎಸ್ ಸಿ", "ಎಸ್ಸಿ", "ಎಸ್‌ಸಿ", "ದಲಿತ", "अनुसूचित जाति", "एससी", "एस सी", "दलित", "scheduled caste", "sc", "s c", "dalit"] },
+        { "value": "st", "icon": "ST", "label": { "kn": "ಪರಿಶಿಷ್ಟ ಪಂಗಡ", "hi": "अनुसूचित जनजाति", "en": "Scheduled Tribe" },
+          "keywords": ["ಪರಿಶಿಷ್ಟ ಪಂಗಡ", "ಎಸ್ ಟಿ", "ಎಸ್ಟಿ", "ಎಸ್‌ಟಿ", "ಗಿರಿಜನ", "ಆದಿವಾಸಿ", "अनुसूचित जनजाति", "जनजाति", "एसटी", "एस टी", "आदिवासी", "scheduled tribe", "st", "s t", "tribe", "tribal", "adivasi"] },
+        { "value": "obc", "icon": "OBC", "label": { "kn": "ಹಿಂದುಳಿದ ವರ್ಗ", "hi": "पिछड़ा वर्ग", "en": "Other Backward Class" },
+          "keywords": ["ಹಿಂದುಳಿದ", "ಒಬಿಸಿ", "ಓಬಿಸಿ", "ಒ ಬಿ ಸಿ", "ಓ ಬಿ ಸಿ", "पिछड़ा", "पिछड़ी", "ओबीसी", "ओ बी सी", "backward", "obc", "o b c"] },
+        { "value": "others", "weak": true, "icon": "•", "label": { "kn": "ಇತರೆ", "hi": "अन्य", "en": "Others" },
+          "keywords": ["ಇತರೆ", "ಇತರ", "ಸಾಮಾನ್ಯ", "ಜನರಲ್", "ಬೇರೆ", "अन्य", "सामान्य", "जनरल", "others", "other", "general"] }
+      ]
+    },
+    {
+      "id": "mobile", "type": "digits", "length": 10, "validate": "mobile", "optional": true, "clip": "q_mobile",
+      "label": { "kn": "ಮೊಬೈಲ್ ಸಂಖ್ಯೆ", "hi": "मोबाइल नंबर", "en": "Mobile number" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಏನು? ಹತ್ತು ಅಂಕಿಗಳನ್ನು ನಿಧಾನವಾಗಿ ಹೇಳಿ. ಮೊಬೈಲ್ ಇಲ್ಲದಿದ್ದರೆ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "आपका मोबाइल नंबर क्या है? दसों अंक धीरे-धीरे बोलिए। मोबाइल नहीं है तो नहीं बोलिए।",
+        "en": "What is your mobile number? Say all ten digits slowly. If you don't have a mobile, say no."
+      }
+    },
+    {
+      "id": "head_aadhaar_copy", "type": "yesno",
+      "label": { "kn": "ನಿಮ್ಮ ಆಧಾರ್ ಪ್ರತಿ", "hi": "आपके आधार की कॉपी", "en": "Copy of your Aadhaar" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಆಧಾರ್ ಕಾರ್ಡಿನ ಜೆರಾಕ್ಸ್ ಪ್ರತಿ ತಂದಿದ್ದೀರಾ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "क्या आप अपने आधार कार्ड की फ़ोटोकॉपी लाई हैं? हाँ या नहीं बोलिए।",
+        "en": "Have you brought a photocopy of your Aadhaar card? Please say yes or no."
+      }
+    },
+    {
+      "id": "husband_aadhaar_copy", "type": "yesno",
+      "when": { "field": "husband_name", "filled": true },
+      "label": { "kn": "ಪತಿಯ ಆಧಾರ್ ಪ್ರತಿ", "hi": "पति के आधार की कॉपी", "en": "Copy of husband's Aadhaar" },
+      "q": {
+        "kn": "ನಿಮ್ಮ ಪತಿಯ ಆಧಾರ್ ಕಾರ್ಡಿನ ಜೆರಾಕ್ಸ್ ಪ್ರತಿ ತಂದಿದ್ದೀರಾ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "क्या आप अपने पति के आधार कार्ड की फ़ोटोकॉपी लाई हैं? हाँ या नहीं बोलिए।",
+        "en": "Have you brought a photocopy of your husband's Aadhaar card? Please say yes or no."
+      }
+    },
+    {
+      "id": "income_tax", "type": "yesno", "warnIf": { "equals": "yes", "code": "tax_payer" },
+      "label": { "kn": "ಆದಾಯ ತೆರಿಗೆ", "hi": "आयकर", "en": "Pays income tax" },
+      "q": {
+        "kn": "ನೀವು ಅಥವಾ ನಿಮ್ಮ ಪತಿ ಆದಾಯ ತೆರಿಗೆ ಕಟ್ಟುತ್ತೀರಾ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "क्या आप या आपके पति आयकर भरते हैं? हाँ या नहीं बोलिए।",
+        "en": "Do you or your husband pay income tax? Please say yes or no."
+      }
+    },
+    {
+      "id": "gst", "type": "yesno", "warnIf": { "equals": "yes", "code": "tax_payer" },
+      "label": { "kn": "ಜಿಎಸ್‌ಟಿ", "hi": "जीएसटी", "en": "Files GST returns" },
+      "q": {
+        "kn": "ನೀವು ಅಥವಾ ನಿಮ್ಮ ಪತಿ ಜಿಎಸ್‌ಟಿ ರಿಟರ್ನ್ ಸಲ್ಲಿಸುತ್ತೀರಾ? ಹೌದು ಅಥವಾ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
+        "hi": "क्या आप या आपके पति जीएसटी रिटर्न भरते हैं? हाँ या नहीं बोलिए।",
+        "en": "Do you or your husband file GST returns? Please say yes or no."
+      }
+    }
+  ],
+
+  "helperFields": [
+    { "id": "ifsc", "label": { "kn": "ಐಎಫ್‌ಎಸ್‌ಸಿ ಕೋಡ್", "hi": "आईएफ़एससी कोड", "en": "IFSC code (from the passbook)" } }
+  ],
+
+  "editions": {
+    "kn": {
+      "label": "ಕನ್ನಡ",
+      "script": "kn",
+      "source": "Karnataka Gruha Lakshmi Scheme Application Form.pdf",
+      "page": { "width": 612, "height": 792, "images": ["kn/page1.png", "kn/page2.png"] },
+      "layout": [
+        { "page": 1, "kind": "text", "from": "head_name", "box": [309, 273, 578, 287], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "house_no", "box": [309, 290, 372, 303], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "street", "box": [374, 290, 578, 303], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "town_village", "box": [309, 305, 578, 318], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "pin", "box": [309, 320, 440, 333], "prefix": "PIN: " },
+        { "page": 1, "kind": "text", "from": "taluk", "box": [383, 337.5, 578, 348.5], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "district", "box": [370, 349.5, 578, 359.5], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "head_aadhaar", "box": [312, 370, 578, 386], "format": "group4" },
+        { "page": 1, "kind": "text", "from": "bank_name", "box": [310, 399, 578, 413], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "account_no", "box": [310, 416, 578, 430], "prefix": "A/c No: " },
+        { "page": 1, "kind": "text", "from": "ifsc", "box": [310, 433, 578, 447], "prefix": "IFSC: " },
+        { "page": 1, "kind": "text", "from": "husband_name", "box": [310, 456, 578, 471], "transform": "native" },
+        { "page": 1, "kind": "text", "from": "husband_aadhaar", "box": [312, 487, 578, 503], "format": "group4" },
+        { "page": 1, "kind": "tick", "from": "category", "equals": "sc", "box": [349, 518.7, 360.2, 529.9] },
+        { "page": 1, "kind": "tick", "from": "category", "equals": "st", "box": [411.8, 518.7, 423, 529.9] },
+        { "page": 1, "kind": "tick", "from": "category", "equals": "obc", "box": [477.9, 518.7, 489.1, 529.9] },
+        { "page": 1, "kind": "tick", "from": "category", "equals": "others", "box": [543.7, 518.7, 554.9, 529.9] },
+        { "page": 1, "kind": "text", "from": "mobile", "box": [312, 568, 578, 586] },
+        { "page": 1, "kind": "circle", "from": "head_aadhaar_copy", "equals": "yes", "box": [429, 660, 489, 681] },
+        { "page": 1, "kind": "circle", "from": "head_aadhaar_copy", "equals": "no", "box": [512, 660, 561, 681] },
+        { "page": 1, "kind": "circle", "from": "husband_aadhaar_copy", "equals": "yes", "box": [429, 719.5, 489, 741] },
+        { "page": 1, "kind": "circle", "from": "husband_aadhaar_copy", "equals": "no", "box": [512, 719.5, 561, 741] },
+
+        { "page": 2, "kind": "circle", "from": "income_tax", "equals": "yes", "box": [405, 90, 431, 106] },
+        { "page": 2, "kind": "circle", "from": "income_tax", "equals": "no", "box": [452, 90, 480, 106] },
+        { "page": 2, "kind": "circle", "from": "gst", "equals": "yes", "box": [405, 107, 431, 123] },
+        { "page": 2, "kind": "circle", "from": "gst", "equals": "no", "box": [452, 107, 480, 123] },
+        { "page": 2, "kind": "circle", "from": "income_tax", "equals": "yes", "box": [270, 220, 300, 235] },
+        { "page": 2, "kind": "circle", "from": "income_tax", "equals": "no", "box": [301, 220, 323, 235] },
+        { "page": 2, "kind": "circle", "from": "gst", "equals": "yes", "box": [271, 234, 301, 249] },
+        { "page": 2, "kind": "circle", "from": "gst", "equals": "no", "box": [301.5, 234, 323, 249] },
+        { "page": 2, "kind": "text", "from": "town_village", "box": [72, 305, 246, 317], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "@today", "box": [70, 333, 214, 345] },
+
+        { "page": 2, "kind": "text", "from": "head_name", "box": [60, 416, 236, 428], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "husband_name", "box": [282, 416, 518, 428], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "head_name", "box": [82, 533, 260, 545], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "husband_name", "box": [386, 518, 560, 530], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "@today", "box": [72, 561, 200, 573] },
+        { "page": 2, "kind": "text", "from": "head_name", "box": [120, 603, 358, 615], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "husband_name", "box": [44, 618, 206, 630], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "head_name", "box": [86, 732, 260, 744], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "husband_name", "box": [413, 732, 560, 744], "transform": "native" },
+        { "page": 2, "kind": "text", "from": "@today", "box": [98, 747, 220, 759] }
+      ]
+    }
+  }
+}

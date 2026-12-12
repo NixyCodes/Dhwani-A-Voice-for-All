@@ -33,6 +33,15 @@ async function drawPages(container) {
         ctx.fillStyle = '#fff';
         ctx.fillRect(x, y, w, h);
       }
+      if (ov.classList.contains('ov-circle')) {
+        const cs = getComputedStyle(ov);
+        ctx.strokeStyle = cs.borderTopColor;
+        ctx.lineWidth = parseFloat(cs.borderTopWidth) * sx;
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        continue;
+      }
       if (!ov.textContent) continue;
       const cs = getComputedStyle(ov);
       ctx.font = `${cs.fontWeight} ${parseFloat(cs.fontSize) * sx}px ${cs.fontFamily}`;

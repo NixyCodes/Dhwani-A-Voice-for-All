@@ -9,7 +9,9 @@ import { toLatinBlock } from './script.js';
 import { matchPlace } from './places.js';
 import * as store from './store.js';
 
-const FORM_ID = 'form6';
+// Forms the app can fill. Each has public/forms/<id>/schema.json.
+const FORMS = ['form6', 'gruhalakshmi'];
+const DEFAULT_FORM = 'form6';
 const LANGS = [
   { code: 'kn', name: 'ಕನ್ನಡ', sub: 'Kannada' },
   { code: 'hi', name: 'हिन्दी', sub: 'Hindi' },
@@ -40,6 +42,8 @@ const FLAG_TEXT = {
   pin_other_state: 'PIN code is outside Karnataka — please check',
   since_check: 'Year is before birth or in the future — please check',
   overflow: 'Too long for the boxes — shorten it',
+  tax_payer: 'Income tax or GST payers are not eligible for Gruha Lakshmi — please check',
+  same_aadhaar: 'Same number as the head of the family — please check',
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -55,7 +59,22 @@ function el(tag, attrs = {}, ...children) {
 }
 
 const voice = new Voice();
-const S = { schema: null, prompts: null, flowRunning: false, flowId: 0 };
+const S = { schemas: {}, schema: null, prompts: null, flowRunning: false, flowId: 0 };
+
+// Make `id` the form every view and check works on.
+function useForm(id) {
+  S.schema = S.schemas[id] || S.schemas[DEFAULT_FORM];
+  return S.schema;
+}
+
+// The form picked on the home screen, kept for the next person in this tab.
+function chosenForm() {
+  const id = sessionStorage.getItem('dhwani.form');
+  return FORMS.includes(id) ? id : DEFAULT_FORM;
+}
+function chooseForm(id) {
+  try { sessionStorage.setItem('dhwani.form', id); } catch { /* storage blocked */ }
+}
 const view = () => $('#view');
 
 // ---------------------------------------------------------------- voice flow
@@ -94,11 +113,35 @@ async function step(promise) {
 }
 
 const say = (id) => voice.playClip(id, S.prompts[voice.lang][id]);
+
+// Recorded clips of the current form. Form 6's clips have no prefix; other
+// forms add theirs, so two forms can ask differently worded questions with the
+// same field id. A field may reuse another form's clip of the same question.
+const prefix = () => S.schema.audioPrefix || '';
+const questionClip = (field) => field.clip || `${prefix()}q_${field.id}`;
+const optionClip = (field, value) => `${prefix()}opt_${field.id}_${value}`;
+const sayWelcome = () => (S.schema.welcome
+  ? voice.playClip(`${prefix()}welcome`, S.schema.welcome[voice.lang])
+  : say('welcome'));
 const lang = () => voice.lang;
 const t = (key) => UI[lang()][key];
 
+// Does this question apply, given the answers so far? `when` asks for another
+// answer to equal a value, or (`filled`) to be given at all.
+function applies(field, app) {
+  const w = field.when;
+  if (!w) return true;
+  const v = app.answers[w.field];
+  if (w.filled) return v !== null && v !== undefined && v !== '';
+  return v === w.equals;
+}
+
 function fieldsFor(app) {
-  return S.schema.fields.filter((f) => !f.when || app.answers[f.when.field] === f.when.equals);
+  return S.schema.fields.filter((f) => applies(f, app));
+}
+
+function applicantName(app) {
+  return (S.schema.applicantName || ['name', 'surname']).map((f) => app.answers[f]).filter(Boolean).join(' ');
 }
 
 function displayValue(field, value) {
@@ -115,7 +158,7 @@ function displayValue(field, value) {
 }
 
 function validDigits(field, d) {
-  if (d.length !== field.length) return false;
+  if (field.length ? d.length !== field.length : d.length < field.minLength || d.length > field.maxLength) return false;
   if (field.validate === 'mobile') return /^[6-9]\d{9}$/.test(d);
   if (field.validate === 'aadhaar') return /^[2-9]\d{11}$/.test(d) && verhoeffValid(d);
   if (field.validate === 'pin') return /^[1-9]\d{5}$/.test(d);
@@ -167,7 +210,7 @@ function readBack(field, value) {
     return voice.playClips([...String(value)].map((d) => `digit_${d}`));
   }
   if (field.type === 'month') return voice.playClip(`month_${value}`);
-  if (field.type === 'choice') return voice.playClip(`opt_${field.id}_${value}`);
+  if (field.type === 'choice') return voice.playClip(optionClip(field, value), displayValue(field, value));
   if (field.type === 'yesno') return voice.playClip(value);
   return voice.speakText(value);
 }
@@ -246,7 +289,7 @@ async function askField(field) {
   for (let attempt = 1; ; attempt++) {
     clearHeard();
     setMic('speaking');
-    let r = await step(say(`q_${field.id}`));
+    let r = await step(voice.playClip(questionClip(field), field.q[lang()]));
     if (r.type !== 'voice' && r.type !== 'listen') {
       if (r.type === 'repeat') continue;
       const o = uiAnswer(r, field);
@@ -347,17 +390,18 @@ function keepOffline(lang) {
   navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'warm', lang })).catch(() => {});
 }
 
-async function runFlow(langCode) {
+async function runFlow(formId, langCode) {
+  useForm(formId);
   voice.setLang(langCode);
   keepOffline(langCode);
-  const app = store.newApplication(FORM_ID, langCode);
+  const app = store.newApplication(S.schema.id, langCode);
   const flowId = ++S.flowId;
   S.flowRunning = true;
   queuedUi = null;
   renderFillView();
   try {
     setMic('speaking');
-    await step(say('welcome'));
+    await step(sayWelcome());
     if (canListen) await step(say('commands_hint'));
     for (let i = 0; i < fieldsFor(app).length; i++) {
       const field = fieldsFor(app)[i];
@@ -374,7 +418,7 @@ async function runFlow(langCode) {
       }
       // remove answers of questions that no longer apply
       for (const f of S.schema.fields) {
-        if (f.when && app.answers[f.when.field] !== f.when.equals) {
+        if (!applies(f, app)) {
           delete app.answers[f.id];
           delete app.meta[f.id];
         }
@@ -413,6 +457,10 @@ function warnings(app) {
   }
   if (a.pin && S.schema.state.script === 'kn' && !/^5[6-9]/.test(a.pin)) add('pin', 'pin_other_state');
   if (a.resident_since && a.dob_year && Number(a.resident_since) < Number(a.dob_year)) add('resident_since', 'since_check');
+  for (const f of fieldsFor(app)) {
+    if (f.warnIf && a[f.id] === f.warnIf.equals) add(f.id, f.warnIf.code);
+    if (f.differentFrom && a[f.id] && a[f.id] === a[f.differentFrom]) add(f.id, 'same_aadhaar');
+  }
   return w;
 }
 
@@ -435,19 +483,26 @@ function renderHome() {
   const notices = [];
   if (!canListen) notices.push('This browser cannot use the microphone. Please update it, or tap and type the answers.');
   if (!window.isSecureContext) notices.push('The microphone only works on https:// or http://localhost.');
+  let formId = chosenForm();
+  const formPicker = segmented('Form',
+    FORMS.map((id) => ({ code: id, name: S.schemas[id].short, title: `${S.schemas[id].title.en} · ${S.schemas[id].title.kn}` })),
+    formId,
+    (id) => { formId = id; chooseForm(id); });
   view().replaceChildren(
     el('section', { class: 'home' },
-      el('p', { class: 'kicker' }, 'Available now: Form 6 — new voter registration (Karnataka)'),
+      el('p', { class: 'kicker' }, 'Karnataka: Form 6 (new voter) and Gruha Lakshmi scheme'),
       el('h1', {}, 'Fill government forms by speaking'),
       el('p', { class: 'lead' }, 'Dhwani reads each question aloud, listens to the answer and reads it back. When every answer is confirmed, a helper prints the official form for the applicant to sign.'),
       ...notices.map((n) => el('p', { class: 'notice', role: 'status' }, icon('alert', 18), el('span', {}, n))),
+      el('h2', { class: 'pick' }, 'ಅರ್ಜಿ ಆರಿಸಿ · फ़ॉर्म चुनें · Choose the form'),
+      el('div', { class: 'form-pick' }, formPicker),
       el('h2', { class: 'pick', id: 'pick' }, 'ಭಾಷೆ ಆರಿಸಿ · भाषा चुनें · Choose language'),
       el('div', { class: 'langs', role: 'group', 'aria-labelledby': 'pick' },
         LANGS.map((l) => el('button', {
           class: 'lang',
           type: 'button',
           lang: l.code,
-          onclick: () => { voice.unlock(); location.hash = `#/fill/${l.code}`; },
+          onclick: () => { voice.unlock(); location.hash = `#/fill/${formId}/${l.code}`; },
         }, el('span', { class: 'lang-name' }, l.name), l.sub !== l.name ? el('span', { class: 'lang-sub' }, l.sub) : null, el('span', { class: 'lang-go' }, icon('chevron', 22))))),
       el('h2', {}, 'What happens next'),
       el('ol', { class: 'how' },
@@ -563,6 +618,7 @@ function shake(node) {
 function renderDone(id) {
   const app = store.getApplication(id);
   if (!app) { location.hash = '#/helper'; return; }
+  useForm(app.formId);
   voice.setLang(app.lang);
   const flagged = Object.keys(flagsOf(app)).length;
   view().replaceChildren(
@@ -587,12 +643,13 @@ function renderHelperDesk() {
       el('p', { class: 'lead' }, 'Forms filled on this device in this session. Check the highlighted answers, then print.'),
       apps.length
         ? el('ul', { class: 'apps' }, apps.map((app) => {
+          useForm(app.formId);
           const flags = Object.keys(flagsOf(app)).length;
-          const name = [app.answers.name, app.answers.surname].filter(Boolean).join(' ') || '(no name)';
+          const name = applicantName(app) || '(no name)';
           return el('li', {},
             el('div', { class: 'app-info' },
               el('strong', {}, name),
-              el('span', { class: 'muted' }, `${LANGS.find((l) => l.code === app.lang).sub} · ${new Date(app.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)),
+              el('span', { class: 'muted' }, `${S.schema.short} · ${LANGS.find((l) => l.code === app.lang).sub} · ${new Date(app.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`)),
             el('span', { class: flags ? 'badge warn' : 'badge ok' }, flags ? `${flags} to check` : 'All confirmed'),
             el('div', { class: 'app-actions' },
               el('a', { class: 'btn primary', href: `#/review/${app.id}` }, 'Review & print'),
@@ -608,7 +665,8 @@ function renderHelperDesk() {
 // The printed form comes in the voter's language when that edition exists,
 // otherwise English. The helper can switch it before printing.
 function defaultEdition(voterLang) {
-  return S.schema.editions[voterLang] ? voterLang : 'en';
+  const eds = S.schema.editions;
+  return eds[voterLang] ? voterLang : eds.en ? 'en' : Object.keys(eds)[0];
 }
 
 // Lettering used for the answers written into the form's fields.
@@ -643,9 +701,7 @@ function printOptions(app, onChange) {
     oldNote.classList.toggle('hidden', !ed.old);
     oldNote.replaceChildren(icon('alert', 18), el('span', {},
       'This is the older 2018 Kannada Form 6. Its questions differ from the current form (no Aadhaar section), so check that the BLO / ERO accepts it before the voter signs.'));
-    scriptNote.textContent = app.writeScript === 'kn'
-      ? ''
-      : 'Sections (1)(a) and (2)(a) ask for the name in the state’s official language. In Karnataka that is Kannada.';
+    scriptNote.textContent = app.writeScript === 'kn' ? '' : S.schema.scriptNote || '';
   };
   const scriptSwitch = segmented('Answers written in',
     SCRIPTS.map((x) => ({ ...x, lang: x.code === 'deva' ? 'hi' : x.code === 'latin' ? 'en' : 'kn', title: `Write the answers in ${x.sub}` })),
@@ -654,7 +710,7 @@ function printOptions(app, onChange) {
   const formSwitch = segmented('Form language',
     LANGS.filter((l) => S.schema.editions[l.code]).map((l) => {
       const ed = S.schema.editions[l.code];
-      return { code: l.code, name: l.name, lang: l.code, note: ed.note, title: `Print the ${l.sub} Form 6${ed.old ? ' (2018 version)' : ''}` };
+      return { code: l.code, name: l.name, lang: l.code, note: ed.note, title: `Print the ${l.sub} ${S.schema.short}${ed.old ? ' (2018 version)' : ''}` };
     }),
     app.formLang,
     (code) => {
@@ -684,12 +740,11 @@ function shareButton(app, pages) {
         let pdf = ready;
         if (!pdf) {
           label.textContent = 'Preparing…';
-          const ed = S.schema.editions[app.formLang] || S.schema.editions.en;
+          const ed = S.schema.editions[app.formLang] || S.schema.editions[defaultEdition(app.lang)];
           pdf = await makeFormPdf(pages, ed.page);
         }
-        const fullName = [app.answers.name, app.answers.surname].filter(Boolean).join(' ');
-        const slug = toLatinBlock(fullName).replace(/[^A-Z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'voter';
-        const result = await shareOrDownload(pdf, `Form6-${slug}.pdf`, 'Form 6');
+        const slug = toLatinBlock(applicantName(app)).replace(/[^A-Z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'applicant';
+        const result = await shareOrDownload(pdf, `${S.schema.fileName}-${slug}.pdf`, S.schema.short);
         ready = result === 'needs-tap' ? pdf : null;
         label.textContent = result === 'needs-tap' ? 'Ready: tap to share' : 'Share PDF';
         status.textContent = { shared: 'Shared', downloaded: 'PDF saved to downloads', 'needs-tap': 'PDF ready. Tap again to share.' }[result] || '';
@@ -725,6 +780,7 @@ function confirmButton(label, confirmLabel, action, iconName) {
 function renderReview(id) {
   const app = store.getApplication(id);
   if (!app) { location.hash = '#/helper'; return; }
+  useForm(app.formId);
   voice.setLang(app.lang);
   const pages = el('div', { class: 'form-pages' });
   const list = el('div', { class: 'fields' });
@@ -781,7 +837,7 @@ function renderReview(id) {
       input(field),
       meta.source ? el('small', { class: 'muted' }, SOURCE[meta.source] || meta.source, meta.heard ? ` · heard “${meta.heard}”` : '') : null,
       el('small', { class: 'flag-text' })));
-    if (['name', 'surname', 'relative_name'].includes(field.id)) {
+    if (field.latinOverride) {
       const key = `${field.id}@latin`;
       list.append(el('div', { class: 'field sub' },
         el('label', {}, el('span', {}, 'In English block letters'), el('span', { class: 'muted' }, 'Auto-filled, edit if needed')),
@@ -815,11 +871,8 @@ function renderReview(id) {
           el('button', { class: 'btn lg', type: 'button', onclick: () => window.print() }, icon('printer', 20), 'Print'))),
       printOptions(app, redraw),
       el('div', { class: 'checklist' },
-        el('strong', {}, 'Before submitting to the BLO / ERO'),
-        el('ol', {},
-          el('li', {}, 'Paste a passport-size photo'),
-          el('li', {}, 'The voter signs or gives a left-thumb impression'),
-          el('li', {}, 'Attach self-attested proof of age and address (Aadhaar is ticked if the voter has it)'))),
+        el('strong', {}, `Before submitting${S.schema.submitTo ? ` to ${S.schema.submitTo}` : ''}`),
+        el('ol', {}, S.schema.checklist.map((item) => el('li', {}, item)))),
       el('div', { class: 'review-body' }, el('aside', {}, list), pages)));
   redraw();
 }
@@ -832,7 +885,9 @@ function route() {
   const [, page, arg] = location.hash.split('/');
   if (page !== 'fill') voice.releaseMic();
   document.body.dataset.page = page || 'home';
-  if (page === 'fill' && LANGS.some((l) => l.code === arg)) runFlow(arg);
+  // #/fill/<form>/<lang>; the older #/fill/<lang> means Form 6.
+  const [formId, langCode] = FORMS.includes(arg) ? [arg, location.hash.split('/')[3]] : [DEFAULT_FORM, arg];
+  if (page === 'fill' && LANGS.some((l) => l.code === langCode)) runFlow(formId, langCode);
   else if (page === 'done') renderDone(arg);
   else if (page === 'review') renderReview(arg);
   else if (page === 'helper') renderHelperDesk();
@@ -841,11 +896,12 @@ function route() {
 
 async function start() {
   document.body.prepend(header());
-  const [schema, prompts] = await Promise.all([
-    fetch(`forms/${FORM_ID}/schema.json`).then((r) => r.json()),
+  const [prompts, ...schemas] = await Promise.all([
     fetch('data/prompts.json').then((r) => r.json()),
+    ...FORMS.map((id) => fetch(`forms/${id}/schema.json`).then((r) => r.json())),
   ]);
-  S.schema = schema;
+  for (const schema of schemas) S.schemas[schema.id] = schema;
+  useForm(DEFAULT_FORM);
   S.prompts = prompts;
   window.addEventListener('hashchange', route);
   route();

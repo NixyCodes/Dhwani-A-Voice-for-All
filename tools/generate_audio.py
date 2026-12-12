@@ -1,8 +1,9 @@
 """Generate every spoken prompt of the app as an MP3, in every language.
 
-Reads the fixed phrases in public/data/prompts.json and the questions and
-options in each public/forms/*/schema.json, and writes
-public/audio/<lang>/<id>.mp3. Existing files are kept unless --force is given,
+Reads the fixed phrases in public/data/prompts.json and the questions, options
+and welcome of each public/forms/*/schema.json, and writes
+public/audio/<lang>/<id>.mp3. A form's clips start with its "audioPrefix"
+(Form 6 has none), and a field with "clip" reuses that clip instead. Existing files are kept unless --force is given,
 so adding a question only creates the new clips.
 
 The voices come from edge-tts (free, no key). The app itself never calls a
@@ -25,19 +26,32 @@ RATE = "-8%"  # a little slower than normal, easier for elderly listeners
 
 
 def collect():
-    """Return {lang: {clip_id: text}} for every clip the app can play."""
+    """Return {lang: {clip_id: text}} for every clip the app can play.
+
+    Stops if one clip id would be given two different texts, which would make
+    one form play another form's wording."""
     clips = {lang: {} for lang in VOICES}
+
+    def put(lang, clip_id, text):
+        if clips[lang].get(clip_id, text) != text:
+            sys.exit(f"clip {lang}/{clip_id} has two different texts")
+        clips[lang][clip_id] = text
+
     prompts = json.loads((PUBLIC / "data" / "prompts.json").read_text(encoding="utf-8"))
     for lang, phrases in prompts.items():
-        clips[lang].update(phrases)
+        for clip_id, text in phrases.items():
+            put(lang, clip_id, text)
     for schema_path in sorted((PUBLIC / "forms").glob("*/schema.json")):
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
+        prefix = schema.get("audioPrefix", "")
+        for lang, text in schema.get("welcome", {}).items():
+            put(lang, f"{prefix}welcome", text)
         for field in schema["fields"]:
             for lang, text in field["q"].items():
-                clips[lang][f"q_{field['id']}"] = text
+                put(lang, field.get("clip", f"{prefix}q_{field['id']}"), text)
             for option in field.get("options", []):
                 for lang, text in option["label"].items():
-                    clips[lang][f"opt_{field['id']}_{option['value']}"] = text
+                    put(lang, f"{prefix}opt_{field['id']}_{option['value']}", text)
     return clips
 
 

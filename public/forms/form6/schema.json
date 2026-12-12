@@ -2,6 +2,16 @@
   "id": "form6",
   "title": { "kn": "ನಮೂನೆ 6 · ಹೊಸ ಮತದಾರರ ಅರ್ಜಿ", "hi": "फ़ॉर्म 6 · नए मतदाता का आवेदन", "en": "Form 6 · New voter application" },
   "state": { "name": "ಕರ್ನಾಟಕ", "script": "kn" },
+  "short": "Form 6",
+  "fileName": "Form6",
+  "applicantName": ["name", "surname"],
+  "submitTo": "the BLO / ERO",
+  "scriptNote": "Sections (1)(a) and (2)(a) ask for the name in the state’s official language. In Karnataka that is Kannada.",
+  "checklist": [
+    "Paste a passport-size photo",
+    "The voter signs or gives a left-thumb impression",
+    "Attach self-attested proof of age and address (Aadhaar is ticked if the voter has it)"
+  ],
 
   "fields": [
     {
@@ -14,7 +24,7 @@
       }
     },
     {
-      "id": "name", "type": "text",
+      "id": "name", "type": "text", "latinOverride": true,
       "label": { "kn": "ನಿಮ್ಮ ಹೆಸರು", "hi": "आपका नाम", "en": "Your name" },
       "q": {
         "kn": "ನಿಮ್ಮ ಹೆಸರು ಏನು? ಈಗ ನಿಮ್ಮ ಹೆಸರು ಮಾತ್ರ ಹೇಳಿ. ಮನೆತನದ ಹೆಸರನ್ನು ಮುಂದೆ ಕೇಳುತ್ತೇನೆ.",
@@ -23,7 +33,7 @@
       }
     },
     {
-      "id": "surname", "type": "text", "optional": true,
+      "id": "surname", "type": "text", "latinOverride": true, "optional": true,
       "label": { "kn": "ಮನೆತನದ ಹೆಸರು", "hi": "उपनाम", "en": "Surname" },
       "q": {
         "kn": "ನಿಮ್ಮ ಮನೆತನದ ಹೆಸರು ಅಥವಾ ಉಪನಾಮ ಏನು? ಇಲ್ಲದಿದ್ದರೆ ಇಲ್ಲ ಎಂದು ಹೇಳಿ.",
@@ -48,7 +58,7 @@
       ]
     },
     {
-      "id": "relative_name", "type": "text",
+      "id": "relative_name", "type": "text", "latinOverride": true,
       "label": { "kn": "ಸಂಬಂಧಿಕರ ಹೆಸರು", "hi": "रिश्तेदार का नाम", "en": "Relative's name" },
       "q": {
         "kn": "ಅವರ ಪೂರ್ಣ ಹೆಸರು ಏನು?",

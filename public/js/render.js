@@ -56,6 +56,10 @@ export function layoutValue(entry, app, schema, script = schema.state.script) {
   }
   const raw = a[entry.from];
   if (raw === undefined || raw === null || raw === '') return '';
+  // A label written before the value, such as "A/c No: ".
+  if (entry.prefix) return entry.prefix + layoutValue({ ...entry, prefix: undefined }, app, schema, script);
+  // Long numbers in groups of four, as printed on Aadhaar cards.
+  if (entry.format === 'group4') return String(raw).replace(/(\d{4})(?=\d)/g, '$1 ');
   if (entry.transform === 'latin') return app.overrides?.[`${entry.from}@latin`] ?? toLatinBlock(String(raw));
   if (entry.transform === 'native') return inScript(String(raw), script, app.overrides?.[`${entry.from}@latin`]);
   return String(raw);
@@ -92,6 +96,11 @@ function drawEntry(layer, entry, app, schema, flagged, size, script) {
     if (app.answers[entry.from] === entry.equals) make(entry.box, '✓', 'ov-tick');
     return { overflow: false };
   }
+  // A ring around the printed answer, for forms that say "YES / NO".
+  if (entry.kind === 'circle') {
+    if (app.answers[entry.from] === entry.equals) make(entry.box, '', 'ov-circle');
+    return { overflow: false };
+  }
   const value = layoutValue(entry, app, schema, script);
   if (entry.kind === 'text') {
     if (value) make(entry.box, value, `ov-text fit${entry.align === 'center' ? ' center' : ''}`);
@@ -126,7 +135,7 @@ function fitText(root) {
 export function renderForm(container, schema, app, { flagged = new Set(), edition = 'en', script } = {}) {
   container.innerHTML = '';
   const overflow = new Set();
-  const ed = schema.editions[edition] || schema.editions.en;
+  const ed = schema.editions[edition] || schema.editions.en || Object.values(schema.editions)[0];
   const { page: size, layout } = ed;
   script ||= ed.script || schema.state.script;
   size.images.forEach((image, index) => {

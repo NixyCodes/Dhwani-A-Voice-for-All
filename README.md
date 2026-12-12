@@ -3,8 +3,16 @@
 Fill government forms by speaking.
 
 Dhwani helps people who **cannot read or write** fill an official government form
-by voice in their own language. The first form is **Form 6 (new voter registration)**
-for Karnataka, in **Kannada, Hindi and English**.
+by voice in their own language, in **Kannada, Hindi and English**. Two Karnataka forms
+are available, chosen on the home screen:
+
+- **Form 6**: new voter registration (Election Commission), printed in English, Hindi or Kannada.
+- **Gruha Lakshmi**: the state scheme's application, printed on the official Kannada form.
+  The woman head of the family answers 19 questions: name and address, both Aadhaar
+  numbers, bank and account number, husband's name, category, mobile, whether the Aadhaar
+  copies are attached, and the income tax / GST declaration. The helper adds the IFSC code
+  from the passbook. Income tax or GST payers, and a husband's Aadhaar equal to hers, are
+  flagged for the helper.
 
 The app asks each question aloud, listens to the answer, **reads it back** and waits
 for the voter to say "yes" or "no". At the end it prints the answers onto the
@@ -101,6 +109,21 @@ these words is still taken as an answer.
 | Legal validity | The app never signs and never submits. The voter signs or puts a thumb impression on the printed form and submits it to the BLO/ERO as usual. |
 
 ## How the printed form is made
+
+### Adding another form
+
+1. Put the blank PDF in `source-forms/` and run `python tools/render_pages.py <pdf> public/forms/<id>/<lang>`.
+2. Write `public/forms/<id>/schema.json` (copy `gruhalakshmi` as a start): the questions in all
+   three languages, an `audioPrefix` so its clips don't clash with other forms (a field can
+   reuse an identical question with `"clip": "q_pin"`), and the print positions. Check the
+   positions with `python tools/preview_layout.py public/forms/<id> <out_dir> <edition>`.
+   Layout kinds: `text` (with optional `prefix` and `"format": "group4"`), `boxes`, `tick`, and
+   `circle` for forms that print "YES / NO".
+3. Add the id to `FORMS` in `public/js/app.js`, then run `python tools/generate_audio.py`,
+   `node tools/build-sw.mjs` and `node --test tests/*.mjs` (`tests/forms.test.mjs` checks every
+   schema, clip and position).
+
+### Form 6
 
 `source-forms/Form_6_English.pdf` is the official blank Form 6 (the 2022 revision).
 `tools/render_pages.py` turns each page into an image, and `tools/find_boxes.py` reads the

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-COLOURS = {"text": "blue", "tick": "red", "boxes": "green"}
+COLOURS = {"text": "blue", "tick": "red", "circle": "purple", "boxes": "green"}
 
 
 def main():
