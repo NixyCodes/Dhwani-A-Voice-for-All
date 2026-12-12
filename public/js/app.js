@@ -221,7 +221,7 @@ async function confirm(field, cand, isAlternative) {
 
   for (let tries = 0; tries < 2; tries++) {
     setMic('listening');
-    r = await step(voice.listen({ onInterim: showHeard }));
+    r = await step(voice.listen({ onInterim: showHeard, field: 'yesno' }));
     setMic('idle');
     if (r.type !== 'voice') return fromUi(r);
     const cmd = spokenCommand(r.v);
@@ -259,7 +259,7 @@ async function askField(field) {
       r = await step(never);
     } else {
       setMic('listening');
-      r = await step(voice.listen({ onInterim: showHeard, pause: pauseFor(field) }));
+      r = await step(voice.listen({ onInterim: showHeard, pause: pauseFor(field), field: field.type }));
       setMic('idle');
     }
     if (r.type !== 'voice') {

@@ -1,7 +1,8 @@
 // Everything the app says and hears.
 // - Fixed prompts are pre-recorded MP3 files (public/audio/<lang>/<id>.mp3).
 // - Answers are recorded in the page and turned into text by /api/transcribe
-//   (Sarvam AI, with Microsoft Azure as backup). This works in every modern
+//   (Sarvam AI and Microsoft Azure; the server picks which goes first from
+//   the field type). This works in every modern
 //   browser. If that service cannot be reached, the browser's built-in speech
 //   recognition is used instead where the browser has one (Chrome, Edge).
 // - Answers are read back with the browser's speech voices. If the device has no
@@ -150,12 +151,12 @@ export class Voice {
   // - if the recogniser stops before it has a final result, the last words it
   //   did hear are used (marked low confidence) instead of being thrown away;
   // - if nothing at all was heard, it quietly listens once more before giving up.
-  async listen({ onInterim, beep = true, pause = 1400 } = {}) {
+  async listen({ onInterim, beep = true, pause = 1400, field } = {}) {
     if (!canListen) return { error: 'unsupported' };
     const generation = this.generation;
     const once = serverAvailable ? this.recordOnce.bind(this) : this.listenOnce.bind(this);
-    let r = await once({ onInterim, beep, pause });
-    if (r.error === 'no-speech' && generation === this.generation) r = await once({ onInterim, beep: false, pause });
+    let r = await once({ onInterim, beep, pause, field });
+    if (r.error === 'no-speech' && generation === this.generation) r = await once({ onInterim, beep: false, pause, field });
     return r;
   }
 
@@ -179,7 +180,7 @@ export class Voice {
   // Same behaviour as listenOnce: beep once the microphone is open, keep
   // listening through short pauses, stop after `pause` ms of silence, give up
   // after 8 s of nothing, never record more than 20 s.
-  recordOnce({ onInterim, beep, pause }) {
+  recordOnce({ onInterim, beep, pause, field }) {
     const generation = this.generation;
     return this.track(async (done) => {
       let stream;
@@ -230,7 +231,7 @@ export class Voice {
         const to = Math.min(chunks.length, lastVoice + 1 + Math.ceil(400 / chunkMs));
         const wav = encodeWav(downsample(chunks.slice(from, to), rate, 16000), 16000);
         onInterim?.('…');
-        done(await this.transcribe(wav, ctrl.signal));
+        done(await this.transcribe(wav, ctrl.signal, field));
       };
 
       node.onaudioprocess = (event) => {
@@ -259,10 +260,13 @@ export class Voice {
     });
   }
 
-  async transcribe(wav, signal) {
+  // `field` is the form field's type (text, digits, yesno…), so the server can
+  // send the answer to the service that hears that kind of answer best.
+  async transcribe(wav, signal, field) {
     let reply = null;
     try {
-      const r = await fetch(`api/transcribe?lang=${this.lang}`, {
+      const query = `lang=${this.lang}${field ? `&field=${encodeURIComponent(field)}` : ''}`;
+      const r = await fetch(`api/transcribe?${query}`, {
         method: 'POST',
         headers: { 'Content-Type': 'audio/wav' },
         body: wav,

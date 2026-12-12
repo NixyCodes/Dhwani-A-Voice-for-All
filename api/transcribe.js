@@ -1,7 +1,9 @@
-// POST /api/transcribe?lang=kn|hi|en   body: 16 kHz mono 16-bit WAV
-// Turns one spoken answer into text. Sarvam AI is tried first; Microsoft Azure
-// is used only when Sarvam fails or is too slow. The audio is passed straight
-// through and never stored.
+// POST /api/transcribe?lang=kn|hi|en&field=<field type>   body: 16 kHz mono 16-bit WAV
+// Turns one spoken answer into text. Each answer goes first to the service that
+// did best on that kind of answer in our accuracy test (tools/stt-test): Azure
+// for names, places and addresses, Sarvam AI for numbers, dates, yes/no and
+// choices. The other service is the backup when the first fails, is too slow or
+// writes in the wrong script. The audio is passed straight through and never stored.
 //
 // Replies { alternatives: [{ transcript, confidence }], provider } or
 // { error: 'no-speech' | 'bad-request' | 'unavailable' }.
@@ -35,10 +37,7 @@ module.exports = async function handler(req, res) {
   if (audio.length > MAX_BYTES) return send(res, 413, { error: 'bad-request' });
   if (audio.length < 1000 || audio.toString('ascii', 0, 4) !== 'RIFF') return send(res, 400, { error: 'bad-request' });
 
-  const providers = [
-    ['sarvam', sarvam],
-    ['azure', azure],
-  ];
+  const providers = providerOrder(new URL(req.url, 'http://x').searchParams.get('field'));
   // An answer in the wrong script is kept only in case nothing better comes.
   let wrongScriptAnswer = null;
   for (const [name, recognise] of providers) {
@@ -61,6 +60,17 @@ module.exports = async function handler(req, res) {
   if (wrongScriptAnswer) return send(res, 200, wrongScriptAnswer);
   return send(res, 502, { error: 'unavailable' });
 };
+
+// Test of 2026-12-12 (tools/stt-test/results): Azure got 88% of names and 92%
+// of places right against Sarvam's 50% and 83%; Sarvam got every number and
+// yes/no right (Azure 93% and 83%) and answers faster. Free text on the form is
+// names, places and addresses, so `text` goes to Azure first; everything else,
+// and an unknown or missing field type, to Sarvam first.
+function providerOrder(field) {
+  return field === 'text'
+    ? [['azure', azure], ['sarvam', sarvam]]
+    : [['sarvam', sarvam], ['azure', azure]];
+}
 
 // Sarvam sometimes writes a Kannada or Hindi name in English letters
 // ("Ramanna" for ರಾಮಣ್ಣ), which would then be printed in English on a form

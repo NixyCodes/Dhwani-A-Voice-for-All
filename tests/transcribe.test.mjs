@@ -13,7 +13,7 @@ process.env.AZURE_SPEECH_REGION = 'centralindia';
 const wav = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(2000)]);
 
 // Fake replies: Sarvam says `sarvam`, Azure says `azure` (null = request fails).
-async function ask(lang, { sarvam, azure }) {
+async function ask(lang, { sarvam, azure }, field) {
   globalThis.fetch = async (url) => {
     const said = String(url).includes('sarvam') ? sarvam : azure;
     if (said === null) return new Response('down', { status: 500 });
@@ -22,7 +22,7 @@ async function ask(lang, { sarvam, azure }) {
       : { RecognitionStatus: 'NoMatch' });
   };
   const req = {
-    method: 'POST', url: `/api/transcribe?lang=${lang}`, headers: { host: 'x' }, body: wav,
+    method: 'POST', url: `/api/transcribe?lang=${lang}${field ? `&field=${field}` : ''}`, headers: { host: 'x' }, body: wav,
   };
   let body;
   const res = { setHeader() {}, end(s) { body = JSON.parse(s); } };
@@ -55,4 +55,27 @@ test('Azure down or silent: Sarvam\'s English letters are still better than noth
 test('English answers and digits are never "wrong script"', async () => {
   assert.equal((await ask('en', { sarvam: 'Ramanna', azure: 'x' })).provider, 'sarvam');
   assert.equal((await ask('kn', { sarvam: '9876543210', azure: 'x' })).provider, 'sarvam');
+});
+
+// Field routing: each kind of answer goes first to the service that heard it best.
+test('Names, places and addresses (text fields): Azure first', async () => {
+  const r = await ask('kn', { sarvam: 'ರಮಣ್ಣ', azure: 'ರಾಮಣ್ಣ' }, 'text');
+  assert.equal(r.provider, 'azure');
+  assert.equal(r.alternatives[0].transcript, 'ರಾಮಣ್ಣ');
+});
+
+test('Numbers, dates, yes/no and choices: Sarvam first', async () => {
+  for (const field of ['digits', 'day', 'month', 'year', 'yesno', 'choice']) {
+    assert.equal((await ask('kn', { sarvam: '571401', azure: '57140' }, field)).provider, 'sarvam', field);
+  }
+});
+
+test('Unknown or missing field type: Sarvam first, as before', async () => {
+  assert.equal((await ask('hi', { sarvam: 'हाँ', azure: 'हा' }, 'bogus')).provider, 'sarvam');
+  assert.equal((await ask('hi', { sarvam: 'हाँ', azure: 'हा' })).provider, 'sarvam');
+});
+
+test('Text field with Azure down or silent: Sarvam is the backup', async () => {
+  assert.equal((await ask('kn', { sarvam: 'ರಾಮಣ್ಣ', azure: null }, 'text')).provider, 'sarvam');
+  assert.equal((await ask('kn', { sarvam: 'ರಾಮಣ್ಣ', azure: '' }, 'text')).error, 'no-speech');
 });
