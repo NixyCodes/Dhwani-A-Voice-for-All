@@ -144,7 +144,7 @@
       }
     },
     {
-      "id": "town_village", "type": "text",
+      "id": "town_village", "type": "text", "places": "taluk",
       "label": { "kn": "ಊರು / ಗ್ರಾಮ", "hi": "शहर / गाँव", "en": "Town / village" },
       "q": {
         "kn": "ನಿಮ್ಮ ಊರು ಅಥವಾ ಗ್ರಾಮದ ಹೆಸರು ಏನು?",
@@ -171,7 +171,7 @@
       }
     },
     {
-      "id": "taluk", "type": "text", "allowUnknown": true,
+      "id": "taluk", "type": "text", "places": "taluk", "allowUnknown": true,
       "label": { "kn": "ತಾಲ್ಲೂಕು", "hi": "तहसील", "en": "Taluk / tehsil" },
       "q": {
         "kn": "ನಿಮ್ಮ ತಾಲ್ಲೂಕು ಯಾವುದು?",
@@ -180,7 +180,7 @@
       }
     },
     {
-      "id": "district", "type": "text",
+      "id": "district", "type": "text", "places": "district",
       "label": { "kn": "ಜಿಲ್ಲೆ", "hi": "ज़िला", "en": "District" },
       "q": {
         "kn": "ನಿಮ್ಮ ಜಿಲ್ಲೆ ಯಾವುದು?",
@@ -198,7 +198,7 @@
       }
     },
     {
-      "id": "birth_village", "type": "text", "allowUnknown": true,
+      "id": "birth_village", "type": "text", "places": "taluk", "allowUnknown": true,
       "label": { "kn": "ಹುಟ್ಟಿದ ಊರು", "hi": "जन्म स्थान", "en": "Place of birth" },
       "q": {
         "kn": "ನೀವು ಹುಟ್ಟಿದ ಊರು ಯಾವುದು?",
@@ -207,7 +207,7 @@
       }
     },
     {
-      "id": "birth_district", "type": "text", "allowUnknown": true,
+      "id": "birth_district", "type": "text", "places": "district", "allowUnknown": true,
       "label": { "kn": "ಹುಟ್ಟಿದ ಊರಿನ ಜಿಲ್ಲೆ", "hi": "जन्म का ज़िला", "en": "District of birth" },
       "q": {
         "kn": "ಆ ಊರು ಯಾವ ಜಿಲ್ಲೆಯಲ್ಲಿದೆ?",

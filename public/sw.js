@@ -13,7 +13,7 @@
 // Run it after adding, removing or changing any file in public/.
 
 // BEGIN GENERATED
-const SHELL_VERSION = '7aaececc126b';
+const SHELL_VERSION = 'f0eedf7dd052';
 const MEDIA_VERSION = '8cb361812cc2';
 const SHELL = [
   "css/app.css",
@@ -27,6 +27,7 @@ const SHELL = [
   "js/app.js",
   "js/icons.js",
   "js/parse.js",
+  "js/places.js",
   "js/render.js",
   "js/script.js",
   "js/share.js",
@@ -316,7 +317,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;
   const path = url.pathname.replace(/^\//, '');
-  if (path.startsWith('api/')) return;
+  // api/ is never cached; record/ is a separate page for testers, kept out of the app.
+  if (path.startsWith('api/') || path === 'record' || path.startsWith('record/')) return;
 
   if (req.mode === 'navigate') event.respondWith(networkFirst(req, 'index.html'));
   else if (/\.(mp3|png)$/.test(path)) event.respondWith(cacheFirst(req, path));

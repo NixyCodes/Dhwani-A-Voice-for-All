@@ -19,14 +19,28 @@ export function detectScript(text) {
 // so most letters convert with a fixed offset.
 function shiftBlock(text, from, to, fromStart) {
   let out = '';
-  for (const ch of text.normalize('NFD')) {
+  for (const ch of decompose(text)) {
     const code = ch.codePointAt(0);
     if (code === fromStart + 0x3c) continue; // nukta has no use in names here
     if (code === 0x0964 || code === 0x0965) continue; // danda
-    if (code >= fromStart && code <= fromStart + 0x7f) out += String.fromCodePoint(code - from + to);
-    else out += ch;
+    if (code >= fromStart && code <= fromStart + 0x7f) {
+      let offset = code - fromStart;
+      // Kannada short e / o signs: Hindi writes these sounds with े / ो
+      if (to === DEVA && (offset === 0x46 || offset === 0x4a)) offset += 1;
+      out += String.fromCodePoint(offset + to);
+    } else out += ch;
   }
   return out.normalize('NFC');
+}
+
+// NFD, but Kannada vowel signs stay whole. NFD splits ಕೊ into ಕ + ೆ + ೂ
+// (and ೋ, ೈ, ೀ, ೇ likewise), which would read as two vowels.
+const KN_SIGNS = [['ೋ', 'ೋ'], ['ೊ', 'ೊ'], ['ೇ', 'ೇ'],
+  ['ೈ', 'ೈ'], ['ೀ', 'ೀ']];
+function decompose(text) {
+  let out = text.normalize('NFD');
+  for (const [parts, whole] of KN_SIGNS) out = out.split(parts).join(whole);
+  return out;
 }
 
 export const devanagariToKannada = (text) => shiftBlock(text, DEVA, KN, DEVA);
@@ -78,7 +92,7 @@ const LABIALS = new Set([0x2a, 0x2b, 0x2c, 0x2d, 0x2e]);
 
 // Karnataka spellings write the "au" sound as OW (ಗೌಡ -> GOWDA, ಗೌರಮ್ಮ -> GOWRAMMA).
 function translitWord(word, dropFinalA, kannada) {
-  const offsets = [...word.normalize('NFD')].map((ch) => {
+  const offsets = [...decompose(word)].map((ch) => {
     const c = ch.codePointAt(0);
     if (c >= KN && c <= KN + 0x7f) return c - KN;
     if (c >= DEVA && c <= DEVA + 0x7f) return c - DEVA;

@@ -1,28 +1,55 @@
-# Read each line aloud and save the recording with the name on the left
-# (for example kn_01.m4a). Any phone voice recorder format is fine.
-# Put the recordings in tools/stt-test/clips/
-# If a second person records too, add their initial: kn_01_a.m4a, kn_01_b.m4a
+# Speech accuracy test: the lines to record.
+#
+# 1. node tools/stt-test/recorder.mjs   then open http://localhost:5179
+#    Record each line (or upload a phone recording for it). Say only the
+#    answer, the way a voter answers the app's question.
+# 2. node tools/stt-test/run.mjs        sends every clip to Sarvam and Azure
+#
+# Columns: id | type | what to say | value the form should get
+# The last column is left out when it is the same as what is said.
+# Types: name, place, address (free text), digits, day, month, year, yesno.
 
-kn_01 | ನನ್ನ ಹೆಸರು ಲಕ್ಷ್ಮಿ ನಾರಾಯಣ ಗೌಡ
-kn_02 | ನನ್ನ ತಂದೆಯ ಹೆಸರು ರಾಮಣ್ಣ ಗೌಡ
-kn_03 | ನನ್ನ ಜನ್ಮ ದಿನಾಂಕ ಹದಿನೈದು ಆಗಸ್ಟ್ ಎರಡು ಸಾವಿರದ ಐದು
-kn_04 | ಮನೆ ಸಂಖ್ಯೆ ಇಪ್ಪತ್ತಮೂರು, ಗಾಂಧಿ ನಗರ, ಮಂಡ್ಯ
-kn_05 | ನನ್ನ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಒಂಬತ್ತು ಎಂಟು ಏಳು ಆರು ಐದು ನಾಲ್ಕು ಮೂರು ಎರಡು ಒಂದು ಸೊನ್ನೆ
-kn_06 | ನನ್ನ ಜಿಲ್ಲೆ ಮೈಸೂರು
-kn_07 | ಹೌದು
+kn_01 | name    | ಲಕ್ಷ್ಮಿ ನಾರಾಯಣ ಗೌಡ
+kn_02 | name    | ರಾಮಣ್ಣ
+kn_03 | name    | ಶಿವಲಿಂಗಪ್ಪ ಹಿರೇಮಠ
+kn_04 | place   | ಶ್ರೀರಂಗಪಟ್ಟಣ
+kn_05 | place   | ಚನ್ನರಾಯಪಟ್ಟಣ
+kn_06 | place   | ಹೊಳೆನರಸೀಪುರ
+kn_07 | address | ಗಾಂಧಿ ನಗರ ಮೂರನೇ ಅಡ್ಡ ರಸ್ತೆ
+kn_08 | digits  | ಒಂಬತ್ತು ಎಂಟು ಏಳು ಆರು ಐದು ನಾಲ್ಕು ಮೂರು ಎರಡು ಒಂದು ಸೊನ್ನೆ | 9876543210
+kn_09 | digits  | ಐದು ಏಳು ಒಂದು ನಾಲ್ಕು ಸೊನ್ನೆ ಒಂದು | 571401
+kn_10 | day     | ಹದಿನೈದು | 15
+kn_11 | month   | ಆಗಸ್ಟ್ | 8
+kn_12 | year    | ಎರಡು ಸಾವಿರದ ಐದು | 2005
+kn_13 | yesno   | ಹೌದು | yes
+kn_14 | yesno   | ಇಲ್ಲ | no
 
-hi_01 | मेरा नाम सुनीता देवी शर्मा है
-hi_02 | मेरे पिता का नाम रमेश कुमार शर्मा है
-hi_03 | मेरी जन्म तिथि पंद्रह अगस्त दो हज़ार पाँच है
-hi_04 | मकान नंबर तेईस, गांधी नगर, जयपुर
-hi_05 | मेरा मोबाइल नंबर नौ आठ सात छह पाँच चार तीन दो एक शून्य है
-hi_06 | मेरा ज़िला लखनऊ है
-hi_07 | हाँ
+hi_01 | name    | सुनीता देवी शर्मा
+hi_02 | name    | रमेश कुमार
+hi_03 | name    | बृजमोहन चतुर्वेदी
+hi_04 | place   | लखनऊ
+hi_05 | place   | बाराबंकी
+hi_06 | place   | सवाई माधोपुर
+hi_07 | address | गांधी नगर तीसरी गली
+hi_08 | digits  | नौ आठ सात छह पांच चार तीन दो एक शून्य | 9876543210
+hi_09 | digits  | तीन शून्य दो शून्य शून्य एक | 302001
+hi_10 | day     | पंद्रह | 15
+hi_11 | month   | अगस्त | 8
+hi_12 | year    | उन्नीस सौ पचहत्तर | 1975
+hi_13 | yesno   | हाँ | yes
+hi_14 | yesno   | नहीं | no
 
-en_01 | My name is Priya Venkatesh Rao
-en_02 | My father's name is Venkatesh Rao
-en_03 | My date of birth is fifteenth August two thousand five
-en_04 | House number twenty three, Gandhi Nagar, Hubballi
-en_05 | My mobile number is nine eight seven six five four three two one zero
-en_06 | My district is Dharwad
-en_07 | Yes
+en_01 | name    | Priya Venkatesh Rao
+en_02 | name    | Venkatesh
+en_03 | name    | Srinivasa Murthy Kulkarni
+en_04 | place   | Hubballi
+en_05 | place   | Dharwad
+en_06 | place   | Chikkamagaluru
+en_07 | address | Gandhi Nagar Third Cross Road
+en_08 | digits  | nine eight seven six five four three two one zero | 9876543210
+en_09 | digits  | five eight zero zero two zero | 580020
+en_10 | day     | fifteen | 15
+en_11 | month   | August | 8
+en_12 | year    | nineteen ninety eight | 1998
+en_13 | yesno   | yes | yes
+en_14 | yesno   | no | no

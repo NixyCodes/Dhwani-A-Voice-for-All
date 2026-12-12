@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   parseChoice, parseCommand, parseDigits, parseMonth, parseNumber, parseYesNo, saysNone, saysUnknown, verhoeffValid,
 } from '../public/js/parse.js';
-import { devanagariToKannada, splitAksharas, toLatinBlock } from '../public/js/script.js';
+import { devanagariToKannada, kannadaToDevanagari, splitAksharas, toLatinBlock } from '../public/js/script.js';
 
 test('digits in any script and as words', () => {
   assert.equal(parseDigits('98450 12345'), '9845012345');
@@ -90,11 +90,16 @@ test('transliteration to English block letters', () => {
   assert.equal(toLatinBlock('ಶಂಕರ'), 'SHANKARA');
   assert.equal(toLatinBlock('ಗೌರಮ್ಮ'), 'GOWRAMMA');
   assert.equal(toLatinBlock('ಗೌಡ'), 'GOWDA');
+  // two-part Kannada vowel signs (ೊ ೋ ೈ ೀ) stay one vowel
+  assert.equal(toLatinBlock('ಹೊನ್ನಪ್ಪ'), 'HONNAPPA');
+  assert.equal(toLatinBlock('ಸೋಮಶೇಖರ'), 'SOMASHEKHARA');
+  assert.equal(toLatinBlock('ಕೈಲಾಸ'), 'KAILASA');
   assert.equal(toLatinBlock('गौरव'), 'GAURAV');
   assert.equal(toLatinBlock('राम कुमार'), 'RAM KUMAR');
   assert.equal(toLatinBlock('संजय'), 'SANJAY');
   assert.equal(toLatinBlock('Ravi Kumar'), 'RAVI KUMAR');
   assert.equal(devanagariToKannada('राम'), 'ರಾಮ');
+  assert.equal(kannadaToDevanagari('ಹೊನ್ನಪ್ಪ ಸೋಮಶೇಖರ'), 'होन्नप्प सोमशेखर');
 });
 
 test('spoken repeat / type / skip commands', () => {

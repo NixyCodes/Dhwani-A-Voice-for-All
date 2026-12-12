@@ -39,18 +39,39 @@ module.exports = async function handler(req, res) {
     ['sarvam', sarvam],
     ['azure', azure],
   ];
+  // An answer in the wrong script is kept only in case nothing better comes.
+  let wrongScriptAnswer = null;
   for (const [name, recognise] of providers) {
     try {
       const alternatives = await recognise(audio, lang);
       if (!alternatives) continue; // provider not configured
-      if (!alternatives.length) return send(res, 200, { error: 'no-speech', provider: name });
+      if (!alternatives.length) {
+        if (wrongScriptAnswer) break;
+        return send(res, 200, { error: 'no-speech', provider: name });
+      }
+      if (inWrongScript(alternatives[0].transcript, lang)) {
+        wrongScriptAnswer = wrongScriptAnswer || { alternatives, provider: name };
+        continue;
+      }
       return send(res, 200, { alternatives, provider: name });
     } catch (err) {
       console.error(`${name} failed:`, err.message);
     }
   }
+  if (wrongScriptAnswer) return send(res, 200, wrongScriptAnswer);
   return send(res, 502, { error: 'unavailable' });
 };
+
+// Sarvam sometimes writes a Kannada or Hindi name in English letters
+// ("Ramanna" for ರಾಮಣ್ಣ), which would then be printed in English on a form
+// that needs the state's script. Digits are fine in any script.
+function inWrongScript(transcript, lang) {
+  if (lang === 'en-IN') return false;
+  return /[A-Za-z]/.test(transcript) && !/[ऀ-ॿಀ-೿]/.test(transcript);
+}
+
+// Also used by tools/stt-test/run.mjs, so the accuracy test calls the same code.
+module.exports.providers = { sarvam, azure };
 
 async function sarvam(audio, lang) {
   const key = process.env.SARVAM_API_KEY;

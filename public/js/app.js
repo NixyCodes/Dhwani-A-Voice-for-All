@@ -6,6 +6,7 @@ import { icon } from './icons.js';
 import { renderForm } from './render.js';
 import { makeFormPdf, shareOrDownload } from './share.js';
 import { toLatinBlock } from './script.js';
+import { matchPlace } from './places.js';
 import * as store from './store.js';
 
 const FORM_ID = 'form6';
@@ -122,7 +123,10 @@ function validDigits(field, d) {
 }
 
 // Turn the recogniser's alternatives into candidate values, best first.
-function interpret(field, alternatives) {
+// Typed answers keep the voter's own spelling; spoken place names are matched
+// to the official list of districts and taluks (the heard words stay as the
+// next choice, so a village with a similar name is never forced to change).
+function interpret(field, alternatives, { typed = false } = {}) {
   const result = { candidates: [], unknown: false, invalid: false };
   const year = new Date().getFullYear();
   alternatives.forEach((alt, i) => {
@@ -130,8 +134,13 @@ function interpret(field, alternatives) {
     if (i === 0 && field.allowUnknown && saysUnknown(text)) result.unknown = true;
     let value = null;
     if (field.optional && saysNone(text)) value = '';
-    else if (field.type === 'text') value = cleanText(text) || null;
-    else if (field.type === 'yesno') value = parseYesNo(text);
+    else if (field.type === 'text') {
+      value = cleanText(text) || null;
+      const official = value && field.places && !typed ? matchPlace(value, field.places, lang()) : null;
+      if (official && official !== value && !result.candidates.some((c) => c.value === official)) {
+        result.candidates.push({ value: official, heard: text, confidence: alt.confidence, matched: true });
+      }
+    } else if (field.type === 'yesno') value = parseYesNo(text);
     else if (field.type === 'choice') value = parseChoice(text, field.options);
     else if (field.type === 'month') value = parseMonth(text);
     else if (field.type === 'day') {
@@ -168,7 +177,7 @@ function uiAnswer(ev, field) {
   if (ev.type === 'pick') return { value: ev.value, source: 'tap', flags: [] };
   if (ev.type === 'skip') return { value: null, source: 'skip', flags: ['skipped'] };
   if (ev.type === 'typed') {
-    const parsed = interpret(field, [{ transcript: ev.text, confidence: 1 }]);
+    const parsed = interpret(field, [{ transcript: ev.text, confidence: 1 }], { typed: true });
     if (parsed.candidates.length) return { value: parsed.candidates[0].value, source: 'typed', flags: [] };
     shake($('.typer input'));
   }

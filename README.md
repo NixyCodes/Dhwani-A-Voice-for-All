@@ -174,6 +174,20 @@ There is no app code to change. You need three things:
 2. Run `python tools/find_boxes.py <pdf>`, and write `public/forms/<id>/schema.json` with the questions (in each language) and the box positions. Check the positions with `python tools/preview_layout.py public/forms/<id> out/`.
 3. Run `python tools/generate_audio.py` to create the spoken questions. It uses free edge-tts voices, needs no key, and only generates new clips.
 
+## Measuring speech accuracy
+
+`tools/stt-test/` holds a scored accuracy test: 42 answers a voter would give (names,
+places, numbers, yes/no in Kannada, Hindi and English), each with the value the form
+should get.
+
+1. Record: `node tools/stt-test/recorder.mjs` (local page), or send testers the live
+   page `/record/?lang=kn`. Their clips stay on their phone until they tap **Send
+   recordings**, which shares one zip (WhatsApp, email). Unzip it into `tools/stt-test/clips/`.
+   After changing `lines.txt`, rebuild the page with `node tools/stt-test/recorder.mjs --build`.
+2. Score: `node tools/stt-test/run.mjs` sends every clip to Sarvam and Azure through the same
+   code as the app and writes a report to `tools/stt-test/results/`. Clips and reports are
+   git-ignored, since they are people's voices.
+
 ## Project layout
 
 ```

@@ -5,3 +5,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 .vercel
+
+# speech test recordings (voices) and reports
+tools/stt-test/clips/
+tools/stt-test/results/

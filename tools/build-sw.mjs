@@ -34,7 +34,8 @@ function hash(paths) {
 }
 
 export function generated() {
-  const files = walk(PUBLIC).map((f) => relative(PUBLIC, f).split(sep).join('/')).filter((p) => !SKIP.has(p)).sort();
+  const files = walk(PUBLIC).map((f) => relative(PUBLIC, f).split(sep).join('/'))
+    .filter((p) => !SKIP.has(p) && !p.startsWith('record/')).sort(); // record/: tester page, not the app
   const media = files.filter((p) => MEDIA.test(p));
   // App icons are small and needed to open the app offline: keep them in the shell.
   const shell = files.filter((p) => !MEDIA.test(p) || p.startsWith('icons/'));
