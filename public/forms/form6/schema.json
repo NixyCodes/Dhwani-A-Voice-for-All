@@ -335,7 +335,8 @@
         {"page": 2, "kind": "text", "from": "@today", "box": [96, 522.5, 170, 534.5]},
         {"page": 2, "kind": "text", "from": "town_village", "box": [94, 535.5, 164, 547.5], "transform": "native"}
       ] },
-    "kn": { "label": "ಕನ್ನಡ", "note": "old version", "old": true, "script": "kn", "source": "Form_6_Kannada_2018_old.pdf", "page": {"width": 612, "height": 792, "images": ["kn/page1.png", "kn/page2.png", "kn/page3.png"]},
+    "kn": { "label": "ಕನ್ನಡ", "note": "old version", "old": true,
+      "oldNote": "This is the older 2018 Kannada Form 6. Its questions differ from the current form (no Aadhaar section), so check that the BLO / ERO accepts it before the voter signs.", "script": "kn", "source": "Form_6_Kannada_2018_old.pdf", "page": {"width": 612, "height": 792, "images": ["kn/page1.png", "kn/page2.png", "kn/page3.png"]},
       "layout": [
         {"page": 1, "kind": "text", "from": "ac_no", "box": [62, 207, 92, 219], "align": "center"},
         {"page": 1, "kind": "text", "from": "ac_name", "box": [94, 207, 245, 219], "transform": "native"},

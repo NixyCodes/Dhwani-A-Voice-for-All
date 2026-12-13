@@ -22,6 +22,18 @@ export const canSpeak = 'speechSynthesis' in window;
 
 // false once /api/transcribe turns out not to exist (e.g. the static Docker build)
 let serverAvailable = canRecord;
+let serverChecked = false;
+
+// Find out before the first answer whether /api/transcribe exists, so the
+// first answer is not lost (and asked again) on a plain file server. The live
+// function answers a GET with 405 without spending any speech credits.
+export function checkServer() {
+  if (serverChecked || !serverAvailable || !Recognition) return;
+  serverChecked = true;
+  fetch('api/transcribe', { method: 'GET', cache: 'no-store' })
+    .then((r) => { if ([404, 501].includes(r.status)) serverAvailable = false; })
+    .catch(() => {});
+}
 
 export class Voice {
   constructor() {
@@ -272,7 +284,7 @@ export class Voice {
         body: wav,
         signal: anySignal(signal, 25000),
       });
-      reply = r.status === 404 || r.status === 405 ? null : await r.json().catch(() => null);
+      reply = [404, 405, 501].includes(r.status) ? null : await r.json().catch(() => null);
     } catch (err) {
       if (signal.aborted) return { cancelled: true };
     }

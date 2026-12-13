@@ -4,6 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { parseChoice, verhoeffValid } from '../public/js/parse.js';
+import { fieldApplies, matches, whenFields } from '../public/js/when.js';
+import { layoutValue } from '../public/js/render.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const LANGS = ['kn', 'hi', 'en'];
@@ -33,7 +35,7 @@ for (const s of schemas) {
         for (const o of f.options || []) assert.ok(o.label[l], `${f.id}.${o.value} label.${l}`);
       }
       if (f.type === 'digits') assert.ok(f.length || (f.minLength && f.maxLength), `${f.id} needs a length`);
-      if (f.when) assert.ok(s.fields.some((g) => g.id === f.when.field), `${f.id} when`);
+      for (const id of whenFields(f.when)) assert.ok(s.fields.some((g) => g.id === id), `${f.id} when ${id}`);
       if (f.differentFrom) assert.ok(s.fields.some((g) => g.id === f.differentFrom), `${f.id} differentFrom`);
     }
     assert.equal(s.fields[0].consent, true, 'consent comes first');
@@ -66,8 +68,7 @@ for (const s of schemas) {
     assert.ok(s.sample, 'add a "sample" for the helper desk demo');
     const a = s.sample.answers;
     for (const f of s.fields) {
-      const applies = !f.when || (f.when.filled ? Boolean(a[f.when.field]) : a[f.when.field] === f.when.equals);
-      if (!applies) continue;
+      if (!matches(f.when, a)) continue;
       const v = a[f.id];
       assert.ok(v !== undefined && v !== null, `${f.id} missing`);
       if (f.type === 'choice') assert.ok(f.options.some((o) => o.value === v), `${f.id}: ${v}`);
@@ -83,13 +84,17 @@ for (const s of schemas) {
 
   test(`${s.id}: print positions point at real answers and stay on the page`, () => {
     const answers = new Set([...s.fields.map((f) => f.id), ...s.helperFields.map((h) => h.id)]);
+    const fieldIds = new Set(s.fields.map((f) => f.id));
     for (const [name, ed] of Object.entries(s.editions)) {
       const { width, height, images } = ed.page;
+      for (const id of whenFields(ed.when)) assert.ok(fieldIds.has(id), `${name}: edition when ${id}`);
+      if (ed.old) assert.ok(ed.oldNote, `${name}: an old edition explains itself in oldNote`);
       for (const img of images) assert.ok(existsSync(new URL(`forms/${s.id}/${img}`, PUBLIC)), `${name}: ${img}`);
       for (const e of ed.layout) {
         const where = `${name} p${e.page} ${e.from}`;
         assert.ok(e.from.startsWith('@') || answers.has(e.from), `${where}: unknown answer`);
         assert.ok(e.page >= 1 && e.page <= images.length, `${where}: page`);
+        for (const id of [...whenFields(e.when), ...(e.flagWith || [])]) assert.ok(fieldIds.has(id), `${where}: ${id}`);
         const boxes = e.rows ? e.rows.flatMap((r) => [[r.x[0], r.y[0], r.x.at(-1), r.y[1]]]) : [e.box];
         for (const [x0, y0, x1, y1] of boxes) {
           assert.ok(x0 >= 0 && y0 >= 0 && x1 <= width && y1 <= height && x0 < x1 && y0 < y1, `${where}: box off the page`);
@@ -112,4 +117,51 @@ test('Gruha Lakshmi: category is understood in all three languages', () => {
     'Scheduled Caste': 'sc', 'ST': 'st', 'other backward class': 'obc', 'general': 'others', 'O B C': 'obc',
   };
   for (const [text, value] of Object.entries(heard)) assert.equal(parseChoice(text, options), value, text);
+});
+
+test('Form 8: the purpose and the item to correct are understood in all three languages', () => {
+  const field = (id) => byId.form8.fields.find((f) => f.id === id).options;
+  const purpose = {
+    'ಮನೆ ಬದಲಾಯಿಸಿದ್ದೇನೆ': 'shift', 'ಹೆಸರಿನಲ್ಲಿ ತಪ್ಪು ಇದೆ': 'correction', 'ಕಾರ್ಡ್ ಕಳೆದುಹೋಗಿದೆ': 'replace', 'ಅಂಗವಿಕಲ': 'pwd',
+    'घर बदल लिया': 'shift', 'नाम में गलती है': 'correction', 'कार्ड खो गया': 'replace', 'दिव्यांगता दर्ज करानी है': 'pwd',
+    'I moved to a new house': 'shift', 'correct a mistake': 'correction', 'lost my card': 'replace', 'disability': 'pwd',
+  };
+  for (const [text, value] of Object.entries(purpose)) assert.equal(parseChoice(text, field('purpose')), value, text);
+  const item = {
+    'ನನ್ನ ಹೆಸರು': 'name', 'ತಂದೆಯ ಹೆಸರು': 'relation_name', 'ಹುಟ್ಟಿದ ದಿನಾಂಕ': 'dob', 'ವಿಳಾಸ': 'address', 'ಸಂಬಂಧದ ವಿಧ': 'relation_type',
+    'मेरा नाम': 'name', 'पिता का नाम': 'relation_name', 'जन्म तारीख': 'dob', 'फोटो': 'photo', 'रिश्ते का प्रकार': 'relation_type',
+    'my name': 'name', "father's name": 'relation_name', 'date of birth': 'dob', 'mobile number': 'mobile', 'gender': 'gender',
+  };
+  for (const [text, value] of Object.entries(item)) assert.equal(parseChoice(text, field('correct_item')), value, text);
+});
+
+test('Form 8: the correct particulars are written from the follow-up answers', () => {
+  const s = byId.form8;
+  const value = (answers, script) => layoutValue({ from: '@correction' }, { answers: { purpose: 'correction', ...answers }, overrides: {} }, s, script);
+  assert.equal(value({ correct_item: 'name', correct_name: 'ಶಿವಲಿಂಗಪ್ಪ ಹಿರೇಮಠ' }, 'kn'), 'ಶಿವಲಿಂಗಪ್ಪ ಹಿರೇಮಠ');
+  assert.equal(value({ correct_item: 'dob', dob_day: 5, dob_month: 8, dob_year: 1990 }, 'latin'), '05/08/1990');
+  assert.equal(value({ correct_item: 'gender', gender: 'female' }, 'latin'), 'FEMALE');
+  assert.equal(value({ correct_item: 'relation_name', relation_type: 'father', relative_name: 'ಬಸವರಾಜ' }, 'kn'), 'ತಂದೆ: ಬಸವರಾಜ');
+  assert.equal(value({ correct_item: 'address', house_no: '45', town_village: 'ಹುಬ್ಬಳ್ಳಿ', pin: '580021' }, 'kn'), '45, ಹುಬ್ಬಳ್ಳಿ 580021');
+  assert.equal(value({ correct_item: 'photo' }, 'kn'), '');
+  // a correction left over after the purpose was changed is not printed
+  assert.equal(value({ purpose: 'shift', correct_item: 'name', correct_name: 'ಶಿವಲಿಂಗಪ್ಪ' }, 'kn'), '');
+});
+
+test('Form 8: the old Kannada form is offered only for corrections, the address table only when shifting', () => {
+  const s = byId.form8;
+  assert.equal(matches(s.editions.kn.when, { purpose: 'correction' }), true);
+  assert.equal(matches(s.editions.kn.when, { purpose: 'shift' }), false);
+  const house = s.editions.en.layout.find((e) => e.from === 'house_no');
+  assert.equal(matches(house.when, { purpose: 'shift' }), true);
+  assert.equal(matches(house.when, { purpose: 'correction', correct_item: 'address' }), false);
+  const field = (id) => s.fields.find((f) => f.id === id);
+  const stale = { purpose: 'shift', correct_item: 'name', correct_name: 'x' };
+  assert.equal(fieldApplies(field('correct_name'), s.fields, stale), false, 'correct name drops with its parent');
+  assert.equal(fieldApplies(field('correct_name'), s.fields, { ...stale, purpose: 'correction' }), true);
+  assert.equal(fieldApplies(field('street'), s.fields, stale), true, 'the address applies when shifting');
+  assert.equal(fieldApplies(field('street'), s.fields, { purpose: 'replace', correct_item: 'address' }), false);
+  const street = s.fields.find((f) => f.id === 'street');
+  assert.equal(matches(street.when, { purpose: 'correction', correct_item: 'address' }), true);
+  assert.equal(matches(street.when, { purpose: 'replace' }), false);
 });

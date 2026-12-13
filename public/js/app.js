@@ -1,4 +1,4 @@
-import { Voice, canListen } from './speech.js';
+import { Voice, canListen, checkServer } from './speech.js';
 import {
   cleanText, parseChoice, parseCommand, parseDigits, parseMonth, parseNumber, parseYesNo, saysNone, saysUnknown, verhoeffValid,
 } from './parse.js';
@@ -7,10 +7,12 @@ import { renderForm } from './render.js';
 import { makeFormPdf, shareOrDownload } from './share.js';
 import { toLatinBlock } from './script.js';
 import { matchPlace } from './places.js';
+import { fieldApplies, matches } from './when.js';
 import * as store from './store.js';
+import { KIND_LABEL, answerKind, fetchTotals, localTotals, reportCorrection, reportForm } from './stats.js';
 
 // Forms the app can fill. Each has public/forms/<id>/schema.json.
-const FORMS = ['form6', 'gruhalakshmi'];
+const FORMS = ['form6', 'gruhalakshmi', 'form8'];
 const DEFAULT_FORM = 'form6';
 const LANGS = [
   { code: 'kn', name: 'ಕನ್ನಡ', sub: 'Kannada' },
@@ -21,9 +23,9 @@ const LANGS = [
 // Short on-screen words. The voter does not need to read them: every step is
 // also spoken, and every button has a picture.
 const UI = {
-  kn: { yes: 'ಹೌದು', no: 'ಇಲ್ಲ', repeat: 'ಮತ್ತೆ ಕೇಳಿ', type: 'ಟೈಪ್', skip: 'ಬಿಡಿ', stop: 'ನಿಲ್ಲಿಸಿ', ok: 'ಸರಿ', speak: 'ಮಾತನಾಡಿ', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ…', done: 'ಅರ್ಜಿ ಸಿದ್ಧವಾಗಿದೆ', show: 'ಇದನ್ನು ಸಹಾಯಕರಿಗೆ ತೋರಿಸಿ' },
-  hi: { yes: 'हाँ', no: 'नहीं', repeat: 'फिर सुनें', type: 'टाइप', skip: 'छोड़ें', stop: 'रोकें', ok: 'ठीक', speak: 'बोलिए', listening: 'सुन रही हूँ…', done: 'फ़ॉर्म तैयार है', show: 'इसे सहायक को दिखाइए' },
-  en: { yes: 'Yes', no: 'No', repeat: 'Repeat', type: 'Type', skip: 'Skip', stop: 'Stop', ok: 'OK', speak: 'Speak', listening: 'Listening…', done: 'Form is ready', show: 'Show this to the helper' },
+  kn: { yes: 'ಹೌದು', no: 'ಇಲ್ಲ', repeat: 'ಮತ್ತೆ ಕೇಳಿ', type: 'ಟೈಪ್', skip: 'ಬಿಡಿ', stop: 'ನಿಲ್ಲಿಸಿ', ok: 'ಸರಿ', speak: 'ಮಾತನಾಡಿ', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ…', done: 'ಅರ್ಜಿ ಸಿದ್ಧವಾಗಿದೆ', show: 'ಇದನ್ನು ಸಹಾಯಕರಿಗೆ ತೋರಿಸಿ', next: 'ಮುಂದೆ', back: 'ಹಿಂದೆ' },
+  hi: { yes: 'हाँ', no: 'नहीं', repeat: 'फिर सुनें', type: 'टाइप', skip: 'छोड़ें', stop: 'रोकें', ok: 'ठीक', speak: 'बोलिए', listening: 'सुन रही हूँ…', done: 'फ़ॉर्म तैयार है', show: 'इसे सहायक को दिखाइए', next: 'आगे', back: 'वापस' },
+  en: { yes: 'Yes', no: 'No', repeat: 'Repeat', type: 'Type', skip: 'Skip', stop: 'Stop', ok: 'OK', speak: 'Speak', listening: 'Listening…', done: 'Form is ready', show: 'Show this to the helper', next: 'Next', back: 'Go back' },
 };
 
 // Notes for the helper about answers that need a second look.
@@ -44,6 +46,8 @@ const FLAG_TEXT = {
   overflow: 'Too long for the boxes — shorten it',
   tax_payer: 'Income tax or GST payers are not eligible for Gruha Lakshmi — please check',
   same_aadhaar: 'Same number as the head of the family — please check',
+  fir_needed: 'Lost card: attach a copy of the police report (FIR)',
+  proof_other: 'Write the name of the address proof on the "Any other" line',
 };
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -126,14 +130,9 @@ const sayWelcome = () => (S.schema.welcome
 const lang = () => voice.lang;
 const t = (key) => UI[lang()][key];
 
-// Does this question apply, given the answers so far? `when` asks for another
-// answer to equal a value, or (`filled`) to be given at all.
+// Does this question apply, given the answers so far? (see when.js)
 function applies(field, app) {
-  const w = field.when;
-  if (!w) return true;
-  const v = app.answers[w.field];
-  if (w.filled) return v !== null && v !== undefined && v !== '';
-  return v === w.equals;
+  return fieldApplies(field, S.schema.fields, app.answers);
 }
 
 function fieldsFor(app) {
@@ -284,8 +283,12 @@ async function confirm(field, cand, isAlternative) {
   return fromUi(await step(never));
 }
 
+// How many times the voter has said the current answer (for stats.js).
+let tries = 0;
+
 async function askField(field) {
   renderQuestion(field);
+  tries = 0;
   for (let attempt = 1; ; attempt++) {
     clearHeard();
     setMic('speaking');
@@ -302,6 +305,7 @@ async function askField(field) {
       r = await step(never);
     } else {
       setMic('listening');
+      tries++;
       r = await step(voice.listen({ onInterim: showHeard, pause: pauseFor(field), field: field.type }));
       setMic('idle');
     }
@@ -393,6 +397,7 @@ function keepOffline(lang) {
 async function runFlow(formId, langCode) {
   useForm(formId);
   voice.setLang(langCode);
+  checkServer();
   keepOffline(langCode);
   const app = store.newApplication(S.schema.id, langCode);
   const flowId = ++S.flowId;
@@ -400,15 +405,17 @@ async function runFlow(formId, langCode) {
   queuedUi = null;
   renderFillView();
   try {
+    showIntro();
     setMic('speaking');
-    await step(sayWelcome());
-    if (canListen) await step(say('commands_hint'));
+    // The welcome goes on to the first question by itself; Next skips it.
+    const w = await step(sayWelcome());
+    if (w.type === 'voice' && canListen) await step(say('commands_hint'));
     for (let i = 0; i < fieldsFor(app).length; i++) {
       const field = fieldsFor(app)[i];
       setProgress(i, fieldsFor(app).length);
       const outcome = await askField(field);
       app.answers[field.id] = outcome.value;
-      app.meta[field.id] = { source: outcome.source, flags: outcome.flags || [], heard: outcome.heard, confidence: outcome.confidence };
+      app.meta[field.id] = { source: outcome.source, flags: outcome.flags || [], heard: outcome.heard, confidence: outcome.confidence, tries };
       if (outcome.source === 'skip' && outcome.flags.includes('skipped')) await step(say('skipped'));
       if (field.consent && outcome.value !== 'yes') {
         await step(say('no_consent'));
@@ -426,6 +433,7 @@ async function runFlow(formId, langCode) {
     }
     app.status = 'done';
     store.saveApplication(app);
+    reportForm(app, fieldsFor(app));
     S.flowRunning = false;
     location.hash = `#/done/${app.id}`;
   } catch (err) {
@@ -476,7 +484,9 @@ function flagsOf(app) {
 function header() {
   return el('header', { class: 'top' },
     el('a', { href: '#/', class: 'brand', 'aria-label': 'Dhwani: A Voice for All, home' }, el('span', { class: 'logo' }, icon('mic', 20)), el('span', {}, 'Dhwani'), el('span', { class: 'brand-sub' }, 'A Voice for All')),
-    el('nav', {}, el('a', { href: '#/helper', class: 'nav-link' }, icon('users', 18), 'Helper desk')));
+    el('nav', {},
+      el('a', { href: '#/insights', class: 'nav-link nav-insights' }, icon('chart', 18), 'Insights'),
+      el('a', { href: '#/helper', class: 'nav-link nav-helper' }, icon('users', 18), 'Helper desk')));
 }
 
 function renderHome() {
@@ -484,18 +494,29 @@ function renderHome() {
   if (!canListen) notices.push('This browser cannot use the microphone. Please update it, or tap and type the answers.');
   if (!window.isSecureContext) notices.push('The microphone only works on https:// or http://localhost.');
   let formId = chosenForm();
+  const formDesc = el('p', { class: 'form-desc muted' });
+  const describe = (id) => { const t = S.schemas[id].title; formDesc.textContent = [t.kn, t.hi, t.en].filter(Boolean).join(' · '); };
+  describe(formId);
   const formPicker = segmented('Form',
     FORMS.map((id) => ({ code: id, name: S.schemas[id].short, title: `${S.schemas[id].title.en} · ${S.schemas[id].title.kn}` })),
     formId,
-    (id) => { formId = id; chooseForm(id); });
+    (id) => { formId = id; chooseForm(id); describe(id); });
+  const stepCard = (n, ic, title, text) => el('li', { class: 'step' },
+    el('span', { class: 'step-icon', 'aria-hidden': 'true' }, icon(ic, 26)),
+    el('strong', {}, title),
+    el('span', {}, text));
   view().replaceChildren(
     el('section', { class: 'home' },
-      el('p', { class: 'kicker' }, 'Karnataka: Form 6 (new voter) and Gruha Lakshmi scheme'),
+      el('p', { class: 'kicker' }, 'For anyone who can speak a language but cannot read or write its forms'),
       el('h1', {}, 'Fill government forms by speaking'),
-      el('p', { class: 'lead' }, 'Dhwani reads each question aloud, listens to the answer and reads it back. When every answer is confirmed, a helper prints the official form for the applicant to sign.'),
+      el('ol', { class: 'steps', 'aria-label': 'How it works' },
+        stepCard(1, 'speaker', 'Hear and answer', 'Each question is read aloud in Kannada, Hindi or English. Answer by voice.'),
+        stepCard(2, 'check', 'Confirm', 'Dhwani reads each answer back. Say yes, or say it again.'),
+        stepCard(3, 'printer', 'Print or save as PDF', 'The official form comes out filled in. Sign it and submit it at the office.')),
       ...notices.map((n) => el('p', { class: 'notice', role: 'status' }, icon('alert', 18), el('span', {}, n))),
       el('h2', { class: 'pick' }, 'ಅರ್ಜಿ ಆರಿಸಿ · फ़ॉर्म चुनें · Choose the form'),
       el('div', { class: 'form-pick' }, formPicker),
+      formDesc,
       el('h2', { class: 'pick', id: 'pick' }, 'ಭಾಷೆ ಆರಿಸಿ · भाषा चुनें · Choose language'),
       el('div', { class: 'langs', role: 'group', 'aria-labelledby': 'pick' },
         LANGS.map((l) => el('button', {
@@ -504,12 +525,6 @@ function renderHome() {
           lang: l.code,
           onclick: () => { voice.unlock(); location.hash = `#/fill/${formId}/${l.code}`; },
         }, el('span', { class: 'lang-name' }, l.name), l.sub !== l.name ? el('span', { class: 'lang-sub' }, l.sub) : null, el('span', { class: 'lang-go' }, icon('chevron', 22))))),
-      el('h2', {}, 'What happens next'),
-      el('ol', { class: 'how' },
-        el('li', {}, 'You hear a question, then a short beep.'),
-        el('li', {}, 'Say your answer out loud.'),
-        el('li', {}, 'The app repeats what it heard. Say yes if it is right, no if it is wrong.'),
-        el('li', {}, 'Give the phone to the helper. They check the marked answers and print the form.')),
       el('p', { class: 'privacy' }, icon('lock', 16), el('span', {}, 'Each spoken answer is sent to Sarvam AI (or Microsoft Azure if Sarvam is down) only to turn it into text; Dhwani does not keep the recording. The answers stay in this browser tab, and closing the tab erases them.'))));
 }
 
@@ -524,7 +539,11 @@ function renderFillView() {
       el('p', { class: 'notice hidden', id: 'notice', role: 'alert' }),
       el('div', { class: 'q-card' },
         el('p', { class: 'q-label' }),
-        el('p', { class: 'q-text', 'aria-live': 'polite' })),
+        el('p', { class: 'q-text', 'aria-live': 'polite' }),
+        el('p', { class: 'q-hint' })),
+      el('div', { class: 'intro-actions hidden' },
+        el('button', { class: 'btn lg', type: 'button', onclick: () => { location.hash = '#/'; } }, icon('back', 20), el('span', {}, t('back'))),
+        el('button', { class: 'btn primary lg', type: 'button', onclick: () => emit({ type: 'next' }) }, el('span', {}, t('next')), icon('chevron', 20))),
       el('div', { class: 'mic-wrap' },
         el('button', { class: 'mic', type: 'button', 'data-state': 'idle', 'aria-label': t('speak'), onclick: () => emit({ type: 'listen' }) },
           el('span', { class: 'mic-icon' }, icon('mic', 56))),
@@ -550,7 +569,19 @@ function renderFillView() {
   if (!canListen) showTyper(true);
 }
 
+// The first card: what this form is and how answering works.
+function showIntro() {
+  $('.q-label').textContent = S.schema.title[lang()] || S.schema.title.en;
+  $('.q-text').textContent = S.schema.welcome?.[lang()] || S.prompts[lang()].welcome;
+  $('.q-hint').textContent = canListen ? S.prompts[lang()].commands_hint : '';
+  $('.intro-actions').classList.remove('hidden');
+  $('.tools').classList.add('hidden');
+}
+
 function renderQuestion(field) {
+  $('.intro-actions').classList.add('hidden');
+  $('.tools').classList.remove('hidden');
+  $('.q-hint').textContent = '';
   $('.q-label').textContent = field.label[lang()];
   $('.q-text').textContent = field.q[lang()];
   $('.answer').classList.add('hidden');
@@ -681,11 +712,87 @@ function renderHelperDesk() {
       el('p', { class: 'privacy' }, icon('lock', 16), el('span', {}, 'Stored only in this browser tab. Closing the tab erases everything.'))));
 }
 
+// Which questions voters struggle with most, from anonymous counts (stats.js):
+// the kinds of answer at the top are where the speech models need more training.
+async function renderInsights() {
+  const body = el('div', { class: 'insights-body' }, el('p', { class: 'muted' }, 'Loading…'));
+  view().replaceChildren(
+    el('section', { class: 'insights' },
+      el('h1', {}, 'Which questions are hardest by voice'),
+      el('p', { class: 'lead' }, 'Counts from every finished form. A question "needed help" when the voter had to say it again, the recognition was unsure, or the helper corrected it. No answers, names or recordings are kept: only question names and counts.'),
+      body));
+  const server = await fetchTotals();
+  if (location.hash !== '#/insights') return;
+  const totals = server || localTotals(store.listApplications(), S.schemas);
+
+  // one row per question, across all forms
+  const rows = [];
+  let forms = 0;
+  for (const id of FORMS) {
+    const t = totals.forms?.[id];
+    if (!t) continue;
+    forms += t.forms || 0;
+    for (const field of S.schemas[id].fields) {
+      const c = t.fields?.[field.id];
+      if (!c?.n) continue;
+      rows.push({ field, form: S.schemas[id].short, n: c.n, help: Math.min(c.n, (c.h || 0) + (c.c || 0)), tries: c.t || 0, fixed: c.c || 0 });
+    }
+  }
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  const bar = (label, sub, value, n) => el('li', { class: 'bar-row' },
+    el('div', { class: 'bar-label' }, el('strong', {}, label), el('span', { class: 'muted' }, sub)),
+    el('div', { class: 'bar-track', role: 'img', 'aria-label': `${value}%` }, el('i', { style: `width:${Math.max(value, 1)}%` })),
+    el('span', { class: 'bar-value' }, `${value}%`));
+  const source = el('p', { class: 'muted source' }, server ? 'All devices using the live app.' : 'Only forms filled in this browser tab (the counting server is not reachable here).');
+
+  if (!rows.length) {
+    body.replaceChildren(source, el('div', { class: 'empty' }, el('p', {}, 'No finished forms yet. Fill a form by voice and its counts appear here.'), el('a', { class: 'btn primary', href: '#/' }, 'Start a new form')));
+    return;
+  }
+
+  const answers = rows.reduce((a, r) => a + r.n, 0);
+  const helped = rows.reduce((a, r) => a + r.help, 0);
+  const kinds = {};
+  for (const r of rows) {
+    const k = (kinds[answerKind(r.field)] ||= { n: 0, help: 0 });
+    k.n += r.n; k.help += r.help;
+  }
+  const byKind = Object.entries(kinds).map(([k, v]) => ({ k, ...v, p: pct(v.help, v.n) })).sort((a, b) => b.p - a.p);
+  const hardest = rows.map((r) => ({ ...r, p: pct(r.help, r.n) })).filter((r) => r.p > 0).sort((a, b) => b.p - a.p || b.n - a.n).slice(0, 10);
+  const top = byKind[0];
+
+  body.replaceChildren(
+    source,
+    el('div', { class: 'tiles' },
+      el('div', { class: 'tile' }, el('strong', {}, String(forms)), el('span', {}, forms === 1 ? 'form finished' : 'forms finished')),
+      el('div', { class: 'tile' }, el('strong', {}, String(answers)), el('span', {}, 'answers given')),
+      el('div', { class: 'tile' }, el('strong', {}, `${pct(helped, answers)}%`), el('span', {}, 'needed help'))),
+    el('h2', {}, 'By kind of answer'),
+    el('ul', { class: 'bars' }, byKind.map((k) => bar(KIND_LABEL[k.k], `${k.n} answers`, k.p, k.n))),
+    el('h2', {}, 'Questions that needed help most'),
+    hardest.length
+      ? el('ul', { class: 'bars' }, hardest.map((r) => bar(r.field.label.en, `${r.form} · ${r.n} answers${r.fixed ? ` · ${r.fixed} fixed by helper` : ''}`, r.p, r.n)))
+      : el('p', { class: 'muted' }, 'Every answer so far was understood the first time.'),
+    el('div', { class: 'checklist next-step' },
+      el('strong', {}, 'What we do with this'),
+      el('ol', {},
+        top?.p ? el('li', {}, `${KIND_LABEL[top.k]} need help most often (${top.p}%). They get more recorded examples first, in every language.`) : null,
+        el('li', {}, 'Add the hardest words (common Kannada names, taluk and village names) to the speech services\u2019 custom vocabulary.'),
+        el('li', {}, 'Answers the helper corrected show exactly what the recognition got wrong: with consent, these become training examples.'),
+        el('li', {}, 'Send each kind of answer to the speech service that hears it best, and re-check after every change.'))));
+}
+
+// Editions that can print this application. An edition with `when` covers
+// only some answers: the old Kannada Form 8 has only the corrections section.
+function editionsFor(app) {
+  return Object.keys(S.schema.editions).filter((code) => matches(S.schema.editions[code].when, app.answers));
+}
+
 // The printed form comes in the voter's language when that edition exists,
 // otherwise English. The helper can switch it before printing.
-function defaultEdition(voterLang) {
-  const eds = S.schema.editions;
-  return eds[voterLang] ? voterLang : eds.en ? 'en' : Object.keys(eds)[0];
+function defaultEdition(app) {
+  const eds = editionsFor(app);
+  return eds.includes(app.lang) ? app.lang : eds.includes('en') ? 'en' : eds[0];
 }
 
 // Lettering used for the answers written into the form's fields.
@@ -718,8 +825,7 @@ function printOptions(app, onChange) {
   const explain = () => {
     const ed = S.schema.editions[app.formLang];
     oldNote.classList.toggle('hidden', !ed.old);
-    oldNote.replaceChildren(icon('alert', 18), el('span', {},
-      'This is the older 2018 Kannada Form 6. Its questions differ from the current form (no Aadhaar section), so check that the BLO / ERO accepts it before the voter signs.'));
+    oldNote.replaceChildren(icon('alert', 18), el('span', {}, ed.oldNote || ''));
     scriptNote.textContent = app.writeScript === 'kn' ? '' : S.schema.scriptNote || '';
   };
   const scriptSwitch = segmented('Answers written in',
@@ -727,9 +833,9 @@ function printOptions(app, onChange) {
     app.writeScript,
     (code) => { app.writeScript = code; explain(); onChange(); });
   const formSwitch = segmented('Form language',
-    LANGS.filter((l) => S.schema.editions[l.code]).map((l) => {
+    LANGS.filter((l) => editionsFor(app).includes(l.code)).map((l) => {
       const ed = S.schema.editions[l.code];
-      return { code: l.code, name: l.name, lang: l.code, note: ed.note, title: `Print the ${l.sub} ${S.schema.short}${ed.old ? ' (2018 version)' : ''}` };
+      return { code: l.code, name: l.name, lang: l.code, note: ed.note, title: `Print the ${l.sub} ${S.schema.short}${ed.note ? ` (${ed.note})` : ''}` };
     }),
     app.formLang,
     (code) => {
@@ -759,7 +865,7 @@ function shareButton(app, pages) {
         let pdf = ready;
         if (!pdf) {
           label.textContent = 'Preparing…';
-          const ed = S.schema.editions[app.formLang] || S.schema.editions[defaultEdition(app.lang)];
+          const ed = S.schema.editions[app.formLang] || S.schema.editions[defaultEdition(app)];
           pdf = await makeFormPdf(pages, ed.page);
         }
         const slug = toLatinBlock(applicantName(app)).replace(/[^A-Z0-9]+/gi, '-').replace(/^-|-$/g, '') || 'applicant';
@@ -803,10 +909,15 @@ function renderReview(id) {
   voice.setLang(app.lang);
   const pages = el('div', { class: 'form-pages' });
   const list = el('div', { class: 'fields' });
-  if (!S.schema.editions[app.formLang]) app.formLang = defaultEdition(app.lang);
+  if (!editionsFor(app).includes(app.formLang)) app.formLang = defaultEdition(app);
   if (!SCRIPTS.some((x) => x.code === app.writeScript)) app.writeScript = S.schema.editions[app.formLang].script;
 
+  const shape = () => `${editionsFor(app)}|${fieldsFor(app).map((f) => f.id)}`;
+  const shown = shape();
   const redraw = () => {
+    // an edited answer changed which questions apply or which printed forms
+    // fit: rebuild the list and the form switch
+    if (shape() !== shown) { store.saveApplication(app); renderReview(id); return; }
     const flags = flagsOf(app);
     const flagged = new Set(Object.keys(flags));
     if (['dob_day', 'dob_month', 'dob_year'].some((f) => flagged.has(f))) flagged.add('@dob');
@@ -821,7 +932,10 @@ function renderReview(id) {
   };
 
   const edited = (fieldId) => {
-    app.meta[fieldId] = { ...(app.meta[fieldId] || {}), source: 'helper', flags: [] };
+    const before = app.meta[fieldId] || {};
+    const corrected = before.corrected || before.source === 'voice';
+    if (corrected && !before.corrected && !app.sample) reportCorrection(app.formId, fieldId);
+    app.meta[fieldId] = { ...before, source: 'helper', flags: [], corrected };
     redraw();
   };
 
@@ -910,6 +1024,7 @@ function route() {
   else if (page === 'done') renderDone(arg);
   else if (page === 'review') renderReview(arg);
   else if (page === 'helper') renderHelperDesk();
+  else if (page === 'insights') renderInsights();
   else if (page === 'sample' && S.schemas[arg]?.sample) loadSample(arg);
   else renderHome();
 }

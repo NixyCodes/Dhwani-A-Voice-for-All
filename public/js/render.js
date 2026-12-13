@@ -5,6 +5,7 @@
 // different language (schema.editions), with its own page images and boxes.
 
 import { splitAksharas, toLatinBlock, toStateScript } from './script.js';
+import { fieldApplies, matches } from './when.js';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 
@@ -31,6 +32,37 @@ export function inScript(text, script, latinOverride) {
   return toStateScript(text, script);
 }
 
+// Option labels are written in the language of the form's lettering.
+const SCRIPT_LANG = { kn: 'kn', deva: 'hi', latin: 'en' };
+
+// Form 8's "correct particulars": the new value of whatever is being corrected,
+// built from the answers to the follow-up questions.
+function correctionText(app, schema, script) {
+  const a = app.answers;
+  const text = (id) => (a[id] ? inScript(String(a[id]), script, app.overrides?.[`${id}@latin`]) : '');
+  const label = (id) => {
+    const option = schema.fields.find((f) => f.id === id)?.options?.find((o) => o.value === a[id]);
+    if (!option) return '';
+    const name = option.label[SCRIPT_LANG[script]] || option.label.en;
+    return script === 'latin' ? name.toUpperCase() : name;
+  };
+  const item = schema.fields.find((f) => f.id === 'correct_item');
+  if (!item || !fieldApplies(item, schema.fields, a)) return '';
+  switch (a.correct_item) {
+    case 'name': return text('correct_name');
+    case 'gender': return label('gender');
+    case 'dob': return a.dob_day && a.dob_month && a.dob_year ? `${pad2(a.dob_day)}/${pad2(a.dob_month)}/${a.dob_year}` : '';
+    case 'relation_type':
+    case 'relation_name': return [label('relation_type'), text('relative_name')].filter(Boolean).join(': ');
+    case 'address': {
+      const parts = ['house_no', 'street', 'town_village', 'post_office', 'taluk', 'district'].map(text).filter(Boolean);
+      return [parts.join(', '), a.pin].filter(Boolean).join(' ');
+    }
+    case 'mobile': return a.mobile || '';
+    default: return '';
+  }
+}
+
 // The value one layout entry should show, as a string.
 export function layoutValue(entry, app, schema, script = schema.state.script) {
   const a = app.answers;
@@ -48,6 +80,7 @@ export function layoutValue(entry, app, schema, script = schema.state.script) {
     if (script === 'latin') return parts.map((f) => app.overrides?.[`${f}@latin`] ?? toLatinBlock(String(a[f]))).join(' ');
     return inScript(parts.map((f) => a[f]).join(' '), script);
   }
+  if (entry.from === '@correction') return correctionText(app, schema, script);
   if (entry.from === '@dob') {
     const day = a.dob_day ? pad2(a.dob_day) : '  ';
     const month = a.dob_month ? pad2(a.dob_month) : '  ';
@@ -85,13 +118,20 @@ function drawEntry(layer, entry, app, schema, flagged, size, script) {
     const el = document.createElement('div');
     el.className = `ov ${cls}`;
     el.dataset.field = entry.from;
-    if (flagged.has(entry.from) || (entry.from.startsWith('@dob') && flagged.has('@dob'))) el.classList.add('flagged');
+    const flag = flagged.has(entry.from) || (entry.from.startsWith('@dob') && flagged.has('@dob'))
+      || (entry.flagWith || []).some((f) => flagged.has(f));
+    if (flag) el.classList.add('flagged');
     place(el, box, size);
     el.textContent = text;
     layer.append(el);
     return el;
   };
 
+  // drawn only for some answers, such as the new address only when shifting
+  if (!matches(entry.when, app.answers)) return { overflow: false };
+  // an answer left over from a question that no longer applies is not printed
+  const field = schema.fields.find((f) => f.id === entry.from);
+  if (field && !fieldApplies(field, schema.fields, app.answers)) return { overflow: false };
   if (entry.kind === 'tick') {
     if (app.answers[entry.from] === entry.equals) make(entry.box, '✓', 'ov-tick');
     return { overflow: false };

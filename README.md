@@ -3,7 +3,7 @@
 Fill government forms by speaking.
 
 Dhwani helps people who **cannot read or write** fill an official government form
-by voice in their own language, in **Kannada, Hindi and English**. Two Karnataka forms
+by voice in their own language, in **Kannada, Hindi and English**. Three Karnataka forms
 are available, chosen on the home screen:
 
 - **Form 6**: new voter registration (Election Commission), printed in English, Hindi or Kannada.
@@ -13,6 +13,9 @@ are available, chosen on the home screen:
   copies are attached, and the income tax / GST declaration. The helper adds the IFSC code
   from the passbook. Income tax or GST payers, and a husband's Aadhaar equal to hers, are
   flagged for the helper.
+- **Form 8**: moving house, correcting a voter list entry, a new voter ID card, or marking a
+  disability (Election Commission), printed in English or Hindi. The older Kannada Form 8 has only
+  the corrections section, so it is offered only for corrections.
 
 The app asks each question aloud, listens to the answer, **reads it back** and waits
 for the voter to say "yes" or "no". At the end it prints the answers onto the
@@ -210,6 +213,16 @@ should get.
 2. Score: `node tools/stt-test/run.mjs` sends every clip to Sarvam and Azure through the same
    code as the app and writes a report to `tools/stt-test/results/`. Clips and reports are
    git-ignored, since they are people's voices.
+
+## Insights: which questions are hardest by voice
+
+When a form is finished, the app sends anonymous counts per question to `/api/stats`: was
+it asked, how many times the voter had to say it, whether recognition was unsure, and (from
+the helper desk) whether the helper corrected a voice answer. No answers, names or audio are
+sent, only question ids and small numbers. They are kept in the same Upstash Redis as the
+rate limit. The **Insights** page (`#/insights`) shows which kinds of answer need help most,
+to choose what the speech models should be trained on next. Without the server (a plain file
+server), it shows only the forms filled in that browser tab.
 
 ## Project layout
 
