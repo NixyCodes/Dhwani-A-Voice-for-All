@@ -23,9 +23,9 @@ const LANGS = [
 // Short on-screen words. The voter does not need to read them: every step is
 // also spoken, and every button has a picture.
 const UI = {
-  kn: { yes: 'ಹೌದು', no: 'ಇಲ್ಲ', repeat: 'ಮತ್ತೆ ಕೇಳಿ', type: 'ಟೈಪ್', skip: 'ಬಿಡಿ', stop: 'ನಿಲ್ಲಿಸಿ', ok: 'ಸರಿ', speak: 'ಮಾತನಾಡಿ', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ…', done: 'ಅರ್ಜಿ ಸಿದ್ಧವಾಗಿದೆ', show: 'ಇದನ್ನು ಸಹಾಯಕರಿಗೆ ತೋರಿಸಿ', next: 'ಮುಂದೆ', back: 'ಹಿಂದೆ' },
-  hi: { yes: 'हाँ', no: 'नहीं', repeat: 'फिर सुनें', type: 'टाइप', skip: 'छोड़ें', stop: 'रोकें', ok: 'ठीक', speak: 'बोलिए', listening: 'सुन रही हूँ…', done: 'फ़ॉर्म तैयार है', show: 'इसे सहायक को दिखाइए', next: 'आगे', back: 'वापस' },
-  en: { yes: 'Yes', no: 'No', repeat: 'Repeat', type: 'Type', skip: 'Skip', stop: 'Stop', ok: 'OK', speak: 'Speak', listening: 'Listening…', done: 'Form is ready', show: 'Show this to the helper', next: 'Next', back: 'Go back' },
+  kn: { yes: 'ಹೌದು', no: 'ಇಲ್ಲ', repeat: 'ಮತ್ತೆ ಕೇಳಿ', type: 'ಟೈಪ್', skip: 'ಬಿಡಿ', stop: 'ನಿಲ್ಲಿಸಿ', ok: 'ಸರಿ', speak: 'ಮಾತನಾಡಿ', listening: 'ಕೇಳುತ್ತಿದ್ದೇನೆ… ಮುಗಿದ ನಂತರ ಮೈಕ್ ಒತ್ತಿ', done: 'ಅರ್ಜಿ ಸಿದ್ಧವಾಗಿದೆ', show: 'ಇದನ್ನು ಸಹಾಯಕರಿಗೆ ತೋರಿಸಿ', next: 'ಮುಂದೆ', back: 'ಹಿಂದೆ' },
+  hi: { yes: 'हाँ', no: 'नहीं', repeat: 'फिर सुनें', type: 'टाइप', skip: 'छोड़ें', stop: 'रोकें', ok: 'ठीक', speak: 'बोलिए', listening: 'सुन रही हूँ… बोलने के बाद माइक दबाएँ', done: 'फ़ॉर्म तैयार है', show: 'इसे सहायक को दिखाइए', next: 'आगे', back: 'वापस' },
+  en: { yes: 'Yes', no: 'No', repeat: 'Repeat', type: 'Type', skip: 'Skip', stop: 'Stop', ok: 'OK', speak: 'Speak', listening: 'Listening… tap the mic when done', done: 'Form is ready', show: 'Show this to the helper', next: 'Next', back: 'Go back' },
 };
 
 // Notes for the helper about answers that need a second look.
@@ -723,7 +723,7 @@ function renderFillView() {
         el('button', { class: 'btn lg', type: 'button', onclick: () => { location.hash = '#/start'; } }, icon('back', 20), el('span', {}, t('back'))),
         el('button', { class: 'btn primary lg', type: 'button', onclick: () => emit({ type: 'next' }) }, el('span', {}, t('next')), icon('chevron', 20))),
       el('div', { class: 'mic-wrap' },
-        el('button', { class: 'mic', type: 'button', 'data-state': 'idle', 'aria-label': t('speak'), onclick: () => emit({ type: 'listen' }) },
+        el('button', { class: 'mic', type: 'button', 'data-state': 'idle', 'aria-label': t('speak'), onclick: (e) => { if (e.currentTarget.dataset.state === 'listening') voice.finishNow(); else emit({ type: 'listen' }); } },
           el('span', { class: 'mic-icon' }, icon('mic', 56))),
         el('p', { class: 'mic-label', 'aria-live': 'polite' })),
       el('p', { class: 'heard', 'aria-live': 'polite' }),

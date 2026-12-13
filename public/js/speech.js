@@ -11,6 +11,9 @@
 import { forVoice } from './script.js';
 
 const RECOGNITION_LANG = { kn: 'kn-IN', hi: 'hi-IN', en: 'en-IN' };
+// Longest an answer may run once the voter starts speaking, by kind of answer.
+// In a noisy hall other voices can keep the level up; these stop the wait.
+const MAX_TALK_MS = { yesno: 5000, choice: 5000, day: 5000, month: 5000, year: 6000, text: 9000, digits: 15000 };
 const VOICE_PREFERENCE = { kn: ['kn', 'hi', 'en-IN', 'en'], hi: ['hi', 'en-IN', 'en'], en: ['en-IN', 'en'] };
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -178,6 +181,12 @@ export class Voice {
 
   // ---- server recognition: record here, send to /api/transcribe
 
+  // The mic was tapped while listening: stop now and use what was heard.
+  finishNow() {
+    if (this.finishRecording) return this.finishRecording();
+    try { this.recognition?.stop(); } catch { /* already stopped */ }
+  }
+
   async openMic() {
     if (this.stream?.getAudioTracks().some((t) => t.readyState === 'live')) return this.stream;
     this.stream = await navigator.mediaDevices.getUserMedia({
@@ -224,6 +233,10 @@ export class Voice {
       const chunks = [];
       let elapsed = 0;
       let noise = -1; // running estimate of background level
+      const recent = []; // levels of the last ~3 s, for a background estimate that babble cannot fool
+      let peak = 0; // how loud this voter speaks
+      let wasLoud = false; // previous chunk was above the threshold
+      const maxTalk = MAX_TALK_MS[field] || 9000;
       let voicedMs = 0;
       let firstVoice = -1;
       let lastVoice = -1;
@@ -235,16 +248,18 @@ export class Voice {
         node.onaudioprocess = null;
         try { source.disconnect(); node.disconnect(); mute.disconnect(); } catch { /* already */ }
       };
-      this.cancelRecording = () => { finished = true; disconnect(); ctrl.abort(); };
+      this.cancelRecording = () => { finished = true; this.finishRecording = null; disconnect(); ctrl.abort(); };
+      this.finishRecording = () => finish();
 
       const finish = async () => {
         if (finished) return;
         finished = true;
+        this.finishRecording = null;
         disconnect();
         if (voicedMs < 200) return done({ error: 'no-speech' });
         // keep a little audio around the speech so first and last sounds are not clipped
         const from = Math.max(0, firstVoice - Math.ceil(400 / chunkMs));
-        const to = Math.min(chunks.length, lastVoice + 1 + Math.ceil(400 / chunkMs));
+        const to = Math.min(chunks.length, lastVoice + 1 + Math.ceil(700 / chunkMs));
         const wav = encodeWav(downsample(chunks.slice(from, to), rate, 16000), 16000);
         onInterim?.('…');
         done(await this.transcribe(wav, ctrl.signal, field));
@@ -259,17 +274,35 @@ export class Voice {
         for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
         const level = Math.sqrt(sum / data.length);
         if (noise < 0) noise = level;
-        const threshold = Math.max(0.012, noise * 2.5);
-        if (level > threshold) {
+        recent.push(level);
+        if (recent.length * chunkMs > 3000) recent.shift();
+        // background = a quiet moment of the last 3 s (20th percentile)
+        const floor = [...recent].sort((a, b) => a - b)[Math.floor(recent.length * 0.2)];
+        noise = Math.min(Math.max(noise, floor), floor * 1.5 + 0.001);
+        // Before the voter speaks: louder than the room. Once they have spoken:
+        // also close to their own loudness, so people talking nearby count as silence.
+        const threshold = firstVoice < 0
+          ? Math.max(0.012, noise * 2.5)
+          : Math.max(0.012, Math.min(noise * 2, peak * 0.5), peak * 0.5);
+        const loud = level > threshold;
+        // Once speech has begun, a single loud chunk (a laugh or a shout nearby)
+        // does not count: the voter's own speech stays loud for a while.
+        if (loud && (firstVoice < 0 || wasLoud)) {
           voicedMs += chunkMs;
           if (firstVoice < 0) firstVoice = chunks.length - 1;
           lastVoice = chunks.length - 1;
           lastVoiceAt = elapsed;
+          peak = Math.max(peak * 0.995, level);
+        }
+        wasLoud = loud;
+        if (loud) {
+          // counted above, or the first chunk of a possible word
         } else if (firstVoice < 0 || elapsed - lastVoiceAt > 500) {
           noise = noise * 0.9 + level * 0.1;
         }
         const heard = voicedMs >= 200;
-        if ((!heard && elapsed > 8000) || (heard && elapsed - lastVoiceAt > pause) || elapsed > 20000) finish();
+        const talking = firstVoice >= 0 ? elapsed - (firstVoice + 1) * chunkMs : 0;
+        if ((!heard && elapsed > 8000) || (heard && elapsed - lastVoiceAt > pause) || (heard && talking > maxTalk) || elapsed > 18000) finish();
       };
       source.connect(node);
       node.connect(mute).connect(ctx.destination);
