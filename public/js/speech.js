@@ -23,6 +23,9 @@ export const canSpeak = 'speechSynthesis' in window;
 // false once /api/transcribe turns out not to exist (e.g. the static Docker build)
 let serverAvailable = canRecord;
 let serverChecked = false;
+// After a failure (network blip, rate limit, service down) the server is tried
+// again after this time; 0 means it does not exist here, so never retry.
+let serverRetryAt = 0;
 
 // Find out before the first answer whether /api/transcribe exists, so the
 // first answer is not lost (and asked again) on a plain file server. The live
@@ -166,6 +169,7 @@ export class Voice {
   async listen({ onInterim, beep = true, pause = 1400, field } = {}) {
     if (!canListen) return { error: 'unsupported' };
     const generation = this.generation;
+    if (!serverAvailable && serverRetryAt && Date.now() >= serverRetryAt) { serverAvailable = true; serverRetryAt = 0; }
     const once = serverAvailable ? this.recordOnce.bind(this) : this.listenOnce.bind(this);
     let r = await once({ onInterim, beep, pause, field });
     if (r.error === 'no-speech' && generation === this.generation) r = await once({ onInterim, beep: false, pause, field });
@@ -276,6 +280,7 @@ export class Voice {
   // send the answer to the service that hears that kind of answer best.
   async transcribe(wav, signal, field) {
     let reply = null;
+    let missing = false;
     try {
       const query = `lang=${this.lang}${field ? `&field=${encodeURIComponent(field)}` : ''}`;
       const r = await fetch(`api/transcribe?${query}`, {
@@ -284,7 +289,8 @@ export class Voice {
         body: wav,
         signal: anySignal(signal, 25000),
       });
-      reply = [404, 405, 501].includes(r.status) ? null : await r.json().catch(() => null);
+      missing = [404, 405, 501].includes(r.status);
+      reply = missing ? null : await r.json().catch(() => null);
     } catch (err) {
       if (signal.aborted) return { cancelled: true };
     }
@@ -294,6 +300,7 @@ export class Voice {
     // on if it has one; the person is asked to say this answer once more.
     if (Recognition) {
       serverAvailable = false;
+      serverRetryAt = missing ? 0 : Date.now() + 30000;
       return { error: 'retry' };
     }
     return { error: 'network' };
