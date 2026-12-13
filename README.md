@@ -70,6 +70,8 @@ recognition off entirely.
 
 ## What a voter does
 
+The site opens on a landing page with a short animated demo (in Kannada, Hindi or English) of a form being filled by voice. **Get started** leads to the form and language choice (`#/start`).
+
 1. Taps their language (ಕನ್ನಡ / हिन्दी / English). Every later step is spoken, so reading is never needed.
 2. Hears a question, then a beep, then answers aloud.
 3. Hears the answer read back ("ನೀವು ಹೇಳಿದ್ದು … ಇದು ಸರಿಯೇ?") and says yes or no, or taps the green tick or red cross button.

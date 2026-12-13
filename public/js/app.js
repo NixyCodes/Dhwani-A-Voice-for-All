@@ -5,7 +5,7 @@ import {
 import { icon } from './icons.js';
 import { renderForm } from './render.js';
 import { makeFormPdf, shareOrDownload } from './share.js';
-import { toLatinBlock } from './script.js';
+import { splitAksharas, toLatinBlock } from './script.js';
 import { matchPlace } from './places.js';
 import { fieldApplies, matches } from './when.js';
 import * as store from './store.js';
@@ -420,7 +420,7 @@ async function runFlow(formId, langCode) {
       if (field.consent && outcome.value !== 'yes') {
         await step(say('no_consent'));
         S.flowRunning = false;
-        location.hash = '#/';
+        location.hash = '#/start';
         return;
       }
       // remove answers of questions that no longer apply
@@ -489,6 +489,172 @@ function header() {
       el('a', { href: '#/helper', class: 'nav-link nav-helper' }, icon('users', 18), 'Helper desk')));
 }
 
+// ---------------------------------------------------------------- landing
+
+// The landing page plays a short scripted demo: Dhwani asks two questions,
+// the voter answers, each answer is read back, and the paper form fills in.
+// Nothing here records or calls a speech service.
+const DEMO = {
+  kn: {
+    name: 'ಕನ್ನಡ',
+    q1: 'ನಿಮ್ಮ ಹೆಸರು ಏನು?', a1: 'ಲಕ್ಷ್ಮಿ', r1: 'ನೀವು ಹೇಳಿದ್ದು: ಲಕ್ಷ್ಮಿ. ಇದು ಸರಿಯೇ?', yes: 'ಹೌದು',
+    q2: 'ನಿಮ್ಮ ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಏನು?', a2: 'ಒಂಬತ್ತು ಎಂಟು ಏಳು ಆರು ಐದು…', r2: 'ನೀವು ಹೇಳಿದ್ದು: 98765 43210. ಇದು ಸರಿಯೇ?',
+    done: 'ಧನ್ಯವಾದಗಳು! ನಿಮ್ಮ ಅರ್ಜಿ ಸಿದ್ಧವಾಗಿದೆ.', nameValue: 'ಲಕ್ಷ್ಮಿ', form: 'ನಮೂನೆ 6', label1: 'ಹೆಸರು', label2: 'ಮೊಬೈಲ್',
+  },
+  hi: {
+    name: 'हिंदी',
+    q1: 'आपका नाम क्या है?', a1: 'लक्ष्मी', r1: 'आपने कहा: लक्ष्मी। क्या यह सही है?', yes: 'हाँ',
+    q2: 'आपका मोबाइल नंबर क्या है?', a2: 'नौ आठ सात छह पाँच…', r2: 'आपने कहा: 98765 43210। क्या यह सही है?',
+    done: 'धन्यवाद! आपका फ़ॉर्म तैयार है।', nameValue: 'लक्ष्मी', form: 'फ़ॉर्म 6', label1: 'नाम', label2: 'मोबाइल',
+  },
+  en: {
+    name: 'English',
+    q1: 'What is your name?', a1: 'Lakshmi', r1: 'You said: Lakshmi. Is this correct?', yes: 'Yes',
+    q2: 'What is your mobile number?', a2: 'nine eight seven six five…', r2: 'You said: 98765 43210. Is this correct?',
+    done: 'Thank you! Your form is ready.', nameValue: 'LAKSHMI', form: 'Form 6', label1: 'Name', label2: 'Mobile',
+  },
+};
+const DEMO_EN = {
+  q1: 'What is your name?', a1: 'Lakshmi', r1: 'You said: Lakshmi. Is this correct?', yes: 'Yes',
+  q2: 'What is your mobile number?', a2: 'nine eight seven six five…', r2: 'You said: 98765 43210. Is this correct?',
+  done: 'Thank you! Your form is ready.',
+};
+const DEMO_STEPS = [
+  ['speaker', 'Asks aloud', 'Each question is spoken in the voter\'s language.'],
+  ['mic', 'Listens', 'The voter answers by voice. No reading, no typing.'],
+  ['check', 'Reads it back', 'Every answer is repeated. Say yes, or say it again.'],
+  ['file', 'Fills the form', 'Answers go into the official form, in the right script.'],
+  ['printer', 'Print or save as PDF', 'Sign it and submit it at the office.'],
+];
+
+let demoRun = 0;
+
+function renderLanding() {
+  const run = ++demoRun;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  let lang = 'kn';
+
+  const chat = el('div', { class: 'demo-chat', 'aria-hidden': 'true' });
+  const status = el('div', { class: 'demo-status' });
+  const nameBoxes = el('div', { class: 'demo-boxes' });
+  const mobileBoxes = el('div', { class: 'demo-boxes' });
+  const formTitle = el('strong', {});
+  const label1 = el('span', { class: 'demo-label' });
+  const label2 = el('span', { class: 'demo-label' });
+  const outputs = el('div', { class: 'demo-out' },
+    el('span', { class: 'demo-chip' }, icon('printer', 16), 'Print'),
+    el('span', { class: 'demo-chip' }, icon('share', 16), 'Save as PDF'));
+  const paper = el('div', { class: 'demo-paper', 'aria-hidden': 'true' },
+    el('div', { class: 'demo-paper-head' }, formTitle, el('span', {}, 'New voter registration')),
+    el('div', { class: 'demo-field' }, label1, nameBoxes),
+    el('div', { class: 'demo-field' }, label2, mobileBoxes),
+    el('div', { class: 'demo-lines' }, el('i'), el('i'), el('i')),
+    el('div', { class: 'demo-sign' }, el('span', {}, 'Signature or thumb impression')),
+    outputs);
+  const stepItems = DEMO_STEPS.map(([ic, title, text]) => el('li', { class: 'demo-step' },
+    el('span', { class: 'demo-step-icon', 'aria-hidden': 'true' }, icon(ic, 20)),
+    el('span', {}, el('strong', {}, title), el('span', {}, text))));
+  const langButtons = Object.entries(DEMO).map(([code, d]) => el('button', {
+    type: 'button', class: 'demo-lang', lang: code, 'aria-pressed': String(code === lang),
+    onclick: () => { lang = code; langButtons.forEach((b) => b.setAttribute('aria-pressed', String(b.lang === code))); play(); },
+  }, d.name));
+
+  const boxes = (wrap, n) => { wrap.replaceChildren(...Array.from({ length: n }, () => el('span', { class: 'demo-box' }))); };
+  const fill = async (wrap, chars, alive) => {
+    const cells = wrap.children;
+    for (let i = 0; i < chars.length && i < cells.length; i++) {
+      if (!alive()) return;
+      cells[i].textContent = chars[i]; cells[i].classList.add('on');
+      await wait(reduced ? 0 : 110);
+    }
+  };
+  const bubble = (who, text, sub, extra) => {
+    const b = el('div', { class: `demo-msg ${who}` },
+      who === 'app' ? el('span', { class: 'demo-avatar' }, icon('speaker', 16)) : null,
+      el('div', { class: 'demo-bubble' }, el('span', { lang }, text), sub && lang !== 'en' ? el('small', {}, sub) : null, extra || null));
+    chat.append(b);
+    chat.scrollTop = chat.scrollHeight;
+    return b;
+  };
+  const setStep = (i) => stepItems.forEach((s, j) => s.classList.toggle('on', j === i));
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  let token = 0;
+  async function play() {
+    const me = ++token;
+    const alive = () => me === token && run === demoRun;
+    const pause = async (ms) => { await wait(reduced ? 0 : ms); return alive(); };
+    const d = DEMO[lang];
+    chat.replaceChildren(); outputs.classList.remove('on'); paper.classList.remove('done');
+    formTitle.textContent = d.form; label1.textContent = d.label1; label2.textContent = d.label2;
+    const name = splitAksharas(d.nameValue);
+    boxes(nameBoxes, Math.max(8, name.length)); boxes(mobileBoxes, 10);
+
+    const listen = async (text, sub) => {
+      setStep(1); status.textContent = 'Listening…'; status.className = 'demo-status listening';
+      const wave = el('span', { class: 'demo-wave' }, el('i'), el('i'), el('i'), el('i'), el('i'));
+      const b = bubble('you', '', sub, wave);
+      if (!(await pause(1300))) return false;
+      wave.remove(); b.querySelector('span').textContent = text;
+      status.textContent = ''; status.className = 'demo-status';
+      return pause(700);
+    };
+    const confirm = async (text, sub) => {
+      setStep(2); bubble('app', text, sub);
+      if (!(await pause(1500))) return false;
+      bubble('you', d.yes, DEMO_EN.yes).classList.add('yes');
+      return pause(600);
+    };
+
+    setStep(0); bubble('app', d.q1, DEMO_EN.q1);
+    if (!(await pause(1400))) return;
+    if (!(await listen(d.a1, DEMO_EN.a1))) return;
+    if (!(await confirm(d.r1, DEMO_EN.r1))) return;
+    setStep(3); await fill(nameBoxes, name, alive);
+    if (!(await pause(900))) return;
+
+    setStep(0); bubble('app', d.q2, DEMO_EN.q2);
+    if (!(await pause(1300))) return;
+    if (!(await listen(d.a2, DEMO_EN.a2))) return;
+    if (!(await confirm(d.r2, DEMO_EN.r2))) return;
+    setStep(3); await fill(mobileBoxes, '9876543210'.split(''), alive);
+    if (!(await pause(800))) return;
+
+    setStep(4); bubble('app', d.done, DEMO_EN.done);
+    paper.classList.add('done'); outputs.classList.add('on');
+    if (reduced) return;
+    if (!(await pause(4500))) return;
+    play();
+  }
+
+  view().replaceChildren(
+    el('section', { class: 'landing' },
+      el('div', { class: 'land-hero' },
+        el('p', { class: 'kicker' }, 'For anyone who can speak a language but cannot read or write its forms'),
+        el('h1', {}, 'Fill government forms by speaking'),
+        el('p', { class: 'lead' }, 'Dhwani asks each question aloud in Kannada, Hindi or English, listens to the answer, reads it back, and fills the official form, ready to print or save as PDF.'),
+        el('div', { class: 'row' },
+          el('a', { class: 'btn primary lg', href: '#/start' }, 'Get started', icon('chevron', 20)))),
+      el('div', { class: 'demo' },
+        el('div', { class: 'demo-top' },
+          el('h2', {}, 'See how it works'),
+          el('div', { class: 'demo-langs', role: 'group', 'aria-label': 'Demo language' }, langButtons)),
+        el('div', { class: 'demo-stage' },
+          el('div', { class: 'demo-phone' },
+            el('div', { class: 'demo-phone-bar' }, el('span', { class: 'logo' }, icon('mic', 16)), 'Dhwani', status),
+            chat),
+          el('div', { class: 'demo-arrow', 'aria-hidden': 'true' }, icon('chevron', 28)),
+          paper),
+        el('ol', { class: 'demo-steps', 'aria-label': 'How it works' }, stepItems)),
+      el('ul', { class: 'land-facts' },
+        el('li', {}, el('strong', {}, '3 official forms'), el('span', {}, 'New voter registration (Form 6), moving or correcting voter details (Form 8), and Karnataka\'s Gruha Lakshmi scheme')),
+        el('li', {}, el('strong', {}, 'Speak naturally'), el('span', {}, 'Kannada, Hindi or English, even mixed. Say "repeat", "skip" or "type" at any time.')),
+        el('li', {}, el('strong', {}, 'Private by design'), el('span', {}, 'Recordings are never kept. Answers stay in the browser tab and vanish when it closes.'))),
+      el('div', { class: 'land-cta' },
+        el('a', { class: 'btn primary lg', href: '#/start' }, 'Get started', icon('chevron', 20)))));
+  play();
+}
+
 function renderHome() {
   const notices = [];
   if (!canListen) notices.push('This browser cannot use the microphone. Please update it, or tap and type the answers.');
@@ -501,18 +667,9 @@ function renderHome() {
     FORMS.map((id) => ({ code: id, name: S.schemas[id].short, title: `${S.schemas[id].title.en} · ${S.schemas[id].title.kn}` })),
     formId,
     (id) => { formId = id; chooseForm(id); describe(id); });
-  const stepCard = (n, ic, title, text) => el('li', { class: 'step' },
-    el('span', { class: 'step-icon', 'aria-hidden': 'true' }, icon(ic, 26)),
-    el('strong', {}, title),
-    el('span', {}, text));
   view().replaceChildren(
     el('section', { class: 'home' },
-      el('p', { class: 'kicker' }, 'For anyone who can speak a language but cannot read or write its forms'),
-      el('h1', {}, 'Fill government forms by speaking'),
-      el('ol', { class: 'steps', 'aria-label': 'How it works' },
-        stepCard(1, 'speaker', 'Hear and answer', 'Each question is read aloud in Kannada, Hindi or English. Answer by voice.'),
-        stepCard(2, 'check', 'Confirm', 'Dhwani reads each answer back. Say yes, or say it again.'),
-        stepCard(3, 'printer', 'Print or save as PDF', 'The official form comes out filled in. Sign it and submit it at the office.')),
+      el('h1', { class: 'start-title' }, 'Start a form'),
       ...notices.map((n) => el('p', { class: 'notice', role: 'status' }, icon('alert', 18), el('span', {}, n))),
       el('h2', { class: 'pick' }, 'ಅರ್ಜಿ ಆರಿಸಿ · फ़ॉर्म चुनें · Choose the form'),
       el('div', { class: 'form-pick' }, formPicker),
@@ -535,14 +692,14 @@ function renderFillView() {
       el('div', { class: 'fill-top' },
         el('div', { class: 'progress', role: 'progressbar', 'aria-label': 'Progress', 'aria-valuemin': '0', 'aria-valuemax': '100' },
           el('div', { class: 'bar' }, el('i', {})), el('span', { class: 'count' })),
-        el('button', { class: 'exit', type: 'button', 'aria-label': t('stop'), title: t('stop'), onclick: () => { location.hash = '#/'; } }, icon('x', 22))),
+        el('button', { class: 'exit', type: 'button', 'aria-label': t('stop'), title: t('stop'), onclick: () => { location.hash = '#/start'; } }, icon('x', 22))),
       el('p', { class: 'notice hidden', id: 'notice', role: 'alert' }),
       el('div', { class: 'q-card' },
         el('p', { class: 'q-label' }),
         el('p', { class: 'q-text', 'aria-live': 'polite' }),
         el('p', { class: 'q-hint' })),
       el('div', { class: 'intro-actions hidden' },
-        el('button', { class: 'btn lg', type: 'button', onclick: () => { location.hash = '#/'; } }, icon('back', 20), el('span', {}, t('back'))),
+        el('button', { class: 'btn lg', type: 'button', onclick: () => { location.hash = '#/start'; } }, icon('back', 20), el('span', {}, t('back'))),
         el('button', { class: 'btn primary lg', type: 'button', onclick: () => emit({ type: 'next' }) }, el('span', {}, t('next')), icon('chevron', 20))),
       el('div', { class: 'mic-wrap' },
         el('button', { class: 'mic', type: 'button', 'data-state': 'idle', 'aria-label': t('speak'), onclick: () => emit({ type: 'listen' }) },
@@ -662,7 +819,7 @@ function renderDone(id) {
         : el('p', { class: 'status ok' }, icon('check', 18), el('span', {}, 'All answers were confirmed by the voter')),
       el('div', { class: 'row' },
         el('a', { class: 'btn primary lg', href: `#/review/${app.id}` }, icon('file', 20), 'Open the filled form'),
-        el('a', { class: 'btn lg', href: '#/' }, icon('plus', 20), 'Next person'))));
+        el('a', { class: 'btn lg', href: '#/start' }, icon('plus', 20), 'Next person'))));
   say('done');
 }
 
@@ -707,7 +864,7 @@ function renderHelperDesk() {
         }))
         : el('div', { class: 'empty' },
           el('p', {}, 'No forms yet.'),
-          el('a', { class: 'btn primary', href: '#/' }, 'Start a new form')),
+          el('a', { class: 'btn primary', href: '#/start' }, 'Start a new form')),
       apps.length ? el('div', { class: 'desk-foot' }, confirmButton('Erase all forms on this device', 'Tap again to erase all', () => { store.clearApplications(); renderHelperDesk(); }, 'trash')) : null,
       el('p', { class: 'privacy' }, icon('lock', 16), el('span', {}, 'Stored only in this browser tab. Closing the tab erases everything.'))));
 }
@@ -746,7 +903,7 @@ async function renderInsights() {
   const source = el('p', { class: 'muted source' }, server ? 'All devices using the live app.' : 'Only forms filled in this browser tab (the counting server is not reachable here).');
 
   if (!rows.length) {
-    body.replaceChildren(source, el('div', { class: 'empty' }, el('p', {}, 'No finished forms yet. Fill a form by voice and its counts appear here.'), el('a', { class: 'btn primary', href: '#/' }, 'Start a new form')));
+    body.replaceChildren(source, el('div', { class: 'empty' }, el('p', {}, 'No finished forms yet. Fill a form by voice and its counts appear here.'), el('a', { class: 'btn primary', href: '#/start' }, 'Start a new form')));
     return;
   }
 
@@ -1014,10 +1171,11 @@ function renderReview(id) {
 
 function route() {
   if (S.flowRunning) emit({ type: 'abort' });
+  demoRun++; // stops the landing demo
   voice.stop();
   const [, page, arg] = location.hash.split('/');
   if (page !== 'fill') voice.releaseMic();
-  document.body.dataset.page = page || 'home';
+  document.body.dataset.page = page || 'landing';
   // #/fill/<form>/<lang>; the older #/fill/<lang> means Form 6.
   const [formId, langCode] = FORMS.includes(arg) ? [arg, location.hash.split('/')[3]] : [DEFAULT_FORM, arg];
   if (page === 'fill' && LANGS.some((l) => l.code === langCode)) runFlow(formId, langCode);
@@ -1026,7 +1184,8 @@ function route() {
   else if (page === 'helper') renderHelperDesk();
   else if (page === 'insights') renderInsights();
   else if (page === 'sample' && S.schemas[arg]?.sample) loadSample(arg);
-  else renderHome();
+  else if (page === 'start') renderHome();
+  else renderLanding();
 }
 
 async function start() {
