@@ -440,3 +440,8 @@ main { max-width: 1180px; margin: 0 auto; padding: var(--s5) var(--s4) var(--s7)
 @media (prefers-reduced-motion: reduce) {
   .demo-msg, .demo-box.on, .demo-wave i, .demo-status.listening::before { animation: none; }
 }
+
+.land-video { margin-top: var(--s5); }
+.land-video-frame { position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: 12px; overflow: hidden; box-shadow: 0 6px 18px rgba(30, 40, 60, .12); }
+.land-video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.land-video-close { margin-top: var(--s2); }

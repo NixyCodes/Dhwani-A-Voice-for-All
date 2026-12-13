@@ -21,6 +21,7 @@ const PATHS = {
   file: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/>',
   hand: '<path d="M7 11V5a2 2 0 0 1 4 0v5"/><path d="M11 10V4a2 2 0 0 1 4 0v6"/><path d="M15 10V6a2 2 0 0 1 4 0v8a8 8 0 0 1-8 8h-1a7 7 0 0 1-6-3.5L2 15a2 2 0 0 1 3.4-2L7 15"/>',
   chevron: '<path d="m9 18 6-6-6-6"/>',
+  play: '<path d="M7 4v16l13-8z"/>',
 };
 
 export function icon(name, size = 24) {

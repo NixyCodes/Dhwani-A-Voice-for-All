@@ -528,6 +528,7 @@ const DEMO_STEPS = [
 ];
 
 let demoRun = 0;
+const DEMO_VIDEO = 't2obywtjvAA'; // youtu.be/t2obywtjvAA
 
 function renderLanding() {
   const run = ++demoRun;
@@ -627,6 +628,24 @@ function renderLanding() {
     play();
   }
 
+  // The demo video loads only when asked for, so YouTube is not contacted on every visit.
+  const video = el('div', { class: 'land-video hidden' });
+  const showVideo = () => {
+    if (!video.firstChild) {
+      video.append(
+        el('div', { class: 'land-video-frame' },
+          el('iframe', {
+            src: `https://www.youtube-nocookie.com/embed/${DEMO_VIDEO}?autoplay=1&rel=0&modestbranding=1`,
+            title: 'Dhwani demo video',
+            allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+            allowfullscreen: '',
+            loading: 'lazy',
+          })),
+        el('button', { class: 'btn ghost land-video-close', type: 'button', onclick: () => { video.replaceChildren(); video.classList.add('hidden'); } }, icon('x', 18), 'Close video'));
+    }
+    video.classList.remove('hidden');
+    video.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
   view().replaceChildren(
     el('section', { class: 'landing' },
       el('div', { class: 'land-hero' },
@@ -634,7 +653,9 @@ function renderLanding() {
         el('h1', {}, 'Fill government forms by speaking'),
         el('p', { class: 'lead' }, 'Dhwani asks each question aloud in Kannada, Hindi or English, listens to the answer, reads it back, and fills the official form, ready to print or save as PDF.'),
         el('div', { class: 'row' },
-          el('a', { class: 'btn primary lg', href: '#/start' }, 'Get started', icon('chevron', 20)))),
+          el('a', { class: 'btn primary lg', href: '#/start' }, 'Get started', icon('chevron', 20)),
+          el('button', { class: 'btn lg', type: 'button', onclick: showVideo }, icon('play', 18), 'Watch demo'))),
+      video,
       el('div', { class: 'demo' },
         el('div', { class: 'demo-top' },
           el('h2', {}, 'See how it works'),
