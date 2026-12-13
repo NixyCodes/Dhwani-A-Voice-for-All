@@ -5,6 +5,7 @@
   "short": "Form 6",
   "fileName": "Form6",
   "applicantName": ["name", "surname"],
+  "sample": {"lang": "kn", "answers": {"consent": "yes", "name": "ಶಿವಲಿಂಗಪ್ಪ", "surname": "ಹಿರೇಮಠ", "relation_type": "father", "relative_name": "ಬಸವರಾಜ ಹಿರೇಮಠ", "mobile": "9845012345", "has_aadhaar": "yes", "aadhaar": "560247193852", "gender": "male", "dob_day": 15, "dob_month": 8, "dob_year": 2005, "house_no": "45", "street": "ಗಾಂಧಿ ನಗರ ಮೂರನೇ ಅಡ್ಡ ರಸ್ತೆ", "town_village": "ಹುಬ್ಬಳ್ಳಿ", "post_office": "ವಿದ್ಯಾನಗರ", "pin": "580021", "taluk": "ಹುಬ್ಬಳ್ಳಿ", "district": "ಧಾರವಾಡ", "resident_since": 2005, "birth_village": "ಹುಬ್ಬಳ್ಳಿ", "birth_district": "ಧಾರವಾಡ", "disability": "none"}, "meta": {"surname": {"source": "voice", "flags": ["low_confidence"], "heard": "ಹಿರೇಮಠ", "confidence": 0.52}}},
   "submitTo": "the BLO / ERO",
   "scriptNote": "Sections (1)(a) and (2)(a) ask for the name in the state’s official language. In Karnataka that is Kannada.",
   "checklist": [

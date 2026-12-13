@@ -635,17 +635,36 @@ function renderDone(id) {
   say('done');
 }
 
+// A filled example of a form, for showing the helper's side without speaking
+// (a noisy hall, no network). Its answers come from the schema's "sample".
+function loadSample(formId) {
+  const schema = S.schemas[formId];
+  const app = store.newApplication(formId, schema.sample.lang);
+  app.answers = structuredClone(schema.sample.answers);
+  app.meta = structuredClone(schema.sample.meta || {});
+  for (const id of Object.keys(app.answers)) app.meta[id] ||= { source: 'voice', flags: [] };
+  app.status = 'done';
+  app.sample = true;
+  store.saveApplication(app);
+  location.hash = `#/review/${app.id}`;
+}
+
 function renderHelperDesk() {
   const apps = store.listApplications();
   view().replaceChildren(
     el('section', { class: 'desk' },
       el('h1', {}, 'Helper desk'),
       el('p', { class: 'lead' }, 'Forms filled on this device in this session. Check the highlighted answers, then print.'),
+      el('div', { class: 'samples row' },
+        el('span', { class: 'muted' }, 'Show an example:'),
+        FORMS.filter((id) => S.schemas[id].sample).map((id) => el('button', {
+          class: 'btn', type: 'button', onclick: () => loadSample(id),
+        }, icon('file', 18), `Sample ${S.schemas[id].short}`))),
       apps.length
         ? el('ul', { class: 'apps' }, apps.map((app) => {
           useForm(app.formId);
           const flags = Object.keys(flagsOf(app)).length;
-          const name = applicantName(app) || '(no name)';
+          const name = `${applicantName(app) || '(no name)'}${app.sample ? ' (sample)' : ''}`;
           return el('li', {},
             el('div', { class: 'app-info' },
               el('strong', {}, name),
@@ -891,6 +910,7 @@ function route() {
   else if (page === 'done') renderDone(arg);
   else if (page === 'review') renderReview(arg);
   else if (page === 'helper') renderHelperDesk();
+  else if (page === 'sample' && S.schemas[arg]?.sample) loadSample(arg);
   else renderHome();
 }
 

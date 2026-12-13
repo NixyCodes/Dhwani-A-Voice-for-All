@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { parseChoice } from '../public/js/parse.js';
+import { parseChoice, verhoeffValid } from '../public/js/parse.js';
 
 const PUBLIC = new URL('../public/', import.meta.url);
 const LANGS = ['kn', 'hi', 'en'];
@@ -60,6 +60,25 @@ for (const s of schemas) {
       const original = owner.fields.find((g) => `q_${g.id}` === f.clip);
       assert.deepEqual(f.q, original.q, `${f.id} differs from ${owner.id}.${original.id}`);
     }
+  });
+
+  test(`${s.id}: the demo sample answers every question with a valid value`, () => {
+    assert.ok(s.sample, 'add a "sample" for the helper desk demo');
+    const a = s.sample.answers;
+    for (const f of s.fields) {
+      const applies = !f.when || (f.when.filled ? Boolean(a[f.when.field]) : a[f.when.field] === f.when.equals);
+      if (!applies) continue;
+      const v = a[f.id];
+      assert.ok(v !== undefined && v !== null, `${f.id} missing`);
+      if (f.type === 'choice') assert.ok(f.options.some((o) => o.value === v), `${f.id}: ${v}`);
+      if (f.type === 'yesno') assert.ok(['yes', 'no'].includes(v), f.id);
+      if (f.type === 'digits') {
+        assert.ok(f.length ? v.length === f.length : v.length >= f.minLength && v.length <= f.maxLength, `${f.id} length`);
+        if (f.validate === 'aadhaar') assert.ok(verhoeffValid(v), `${f.id} checksum`);
+        if (f.validate === 'mobile') assert.match(v, /^[6-9]\d{9}$/);
+      }
+    }
+    for (const id of Object.keys(a)) assert.ok(s.fields.some((f) => f.id === id), `unknown answer ${id}`);
   });
 
   test(`${s.id}: print positions point at real answers and stay on the page`, () => {

@@ -13,7 +13,7 @@
 // Run it after adding, removing or changing any file in public/.
 
 // BEGIN GENERATED
-const SHELL_VERSION = '25b9b662ed2f';
+const SHELL_VERSION = '1263ce43167a';
 const MEDIA_VERSION = '91e9ad4f67bf';
 const SHELL = [
   "css/app.css",

@@ -5,6 +5,7 @@
   "fileName": "GruhaLakshmi",
   "audioPrefix": "gl_",
   "applicantName": ["head_name"],
+  "sample": {"lang": "kn", "answers": {"consent": "yes", "head_name": "ಲಕ್ಷ್ಮಿ ನಾರಾಯಣ ಗೌಡ", "house_no": "12/3", "street": "ಗಾಂಧಿ ನಗರ ಮೂರನೇ ಅಡ್ಡ ರಸ್ತೆ", "town_village": "ಹೊಳೆನರಸೀಪುರ", "taluk": "ಹೊಳೆನರಸೀಪುರ", "district": "ಹಾಸನ", "pin": "573211", "head_aadhaar": "482915376022", "bank_name": "ಕೆನರಾ ಬ್ಯಾಂಕ್, ಹೊಳೆನರಸೀಪುರ", "account_no": "0412101012345", "husband_name": "ರಾಮಣ್ಣ", "husband_aadhaar": "736182054914", "category": "obc", "mobile": "9876543210", "head_aadhaar_copy": "yes", "husband_aadhaar_copy": "yes", "income_tax": "no", "gst": "no"}, "meta": {"street": {"source": "voice", "flags": ["low_confidence"], "heard": "ಗಾಂಧಿ ನಗರ ಮೂರನೇ ಅಡ್ಡ ರಸ್ತೆ", "confidence": 0.55}}},
   "scriptNote": "The Kannada form is usually filled in Kannada.",
   "state": { "name": "ಕರ್ನಾಟಕ", "script": "kn" },
   "welcome": {
